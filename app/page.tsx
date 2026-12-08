@@ -2,6 +2,8 @@
 
 
 // Jourdeness storefront build: V3.8.6 — 龍血玫瑰皂改為自由配選項，不再單獨顯示商品卡。
+import luxuryProduct from "./styles/luxury-product.module.css";
+import luxuryDetail from "./styles/luxury-detail.module.css";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 
@@ -3321,7 +3323,7 @@ const sevenSequenceGuideV377 = [
                 />
               ) : (
                 <article
-                  className="product-card"
+                  className={`product-card commerce-product-card shelf-card-v271 compact-commerce-card-v350 ${luxuryProduct.card}`}
                   key={
                     "home-" +
                     (id ?? title) +
@@ -3846,7 +3848,7 @@ const sevenSequenceGuideV377 = [
               return (
                 <article
                   className={
-                    "monthly-offer-card-v380 " +
+                    ("monthly-offer-card-v380 " + luxuryProduct.promo + " ") +
                     (product &&
                     managedProductId ===
                       product.id
@@ -4440,6 +4442,12 @@ const sevenSequenceGuideV377 = [
     adminPressStartRef.current = null;
   }
 
+  function renderLuxuryCardPrice(value: string) {
+    const match = value.match(/^(.*?)(\$\s*[\d,]+(?:\.\d+)?)(.*)$/);
+    if (!match) return value;
+    return <>{match[1] && <span className={luxuryProduct.priceLabel}>{match[1]}</span>}<span className={luxuryProduct.priceAmount}>{match[2]}</span>{match[3] && <span className={luxuryProduct.priceLabel}>{match[3]}</span>}</>;
+  }
+
   function ProductCard({
     product,
     featured = false,
@@ -4454,7 +4462,7 @@ const sevenSequenceGuideV377 = [
 
     return (
       <article
-        className={`${featured ? "featured-card" : "product-card"} commerce-product-card clickable-product-card-v246 shelf-card-v271 compact-commerce-card-v350 ${isAdminMode && isAdminEditMode ? "admin-v2-manageable-product" : ""} ${managedProductId === product.id ? "admin-v2-product-selected" : ""}`}
+        className={`${featured ? "featured-card" : "product-card"} commerce-product-card clickable-product-card-v246 shelf-card-v271 compact-commerce-card-v350 ${luxuryProduct.card} ${isAdminMode && isAdminEditMode ? "admin-v2-manageable-product" : ""} ${managedProductId === product.id ? "admin-v2-product-selected" : ""}`}
         key={featured ? `featured-${product.id}` : product.id}
         data-admin-product-id={
           isAdminMode && isAdminEditMode ? product.id : undefined
@@ -4602,7 +4610,7 @@ const sevenSequenceGuideV377 = [
             )}
 
             <p className={`price ${inquiry ? "inquiry" : ""}`}>
-              {displayPrice(product)}
+              {renderLuxuryCardPrice(displayPrice(product))}
             </p>
           </div>
 
@@ -8289,7 +8297,7 @@ const sevenSequenceGuideV377 = [
                       {collectionBundleOffers.map(
                         (offer) => (
                           <article
-                            className="product-card commerce-product-card shelf-card-v271 compact-commerce-card-v350 bundle-offer-card-v1"
+                            className={`product-card commerce-product-card shelf-card-v271 compact-commerce-card-v350 bundle-offer-card-v1 ${luxuryProduct.card}`}
                             key={
                               "bundle-offer-" +
                               offer.id
@@ -8337,9 +8345,7 @@ const sevenSequenceGuideV377 = [
 
                                 {offer.cardPriceText ? (
                                   <p className="price">
-                                    {
-                                      offer.cardPriceText
-                                    }
+                                    {renderLuxuryCardPrice(offer.cardPriceText)}
                                   </p>
                                 ) : null}
                               </div>
@@ -9028,7 +9034,7 @@ const sevenSequenceGuideV377 = [
 
                   return (
                     <article
-                      className="product-card commerce-product-card shelf-card-v271 compact-commerce-card-v350"
+                      className={`product-card commerce-product-card shelf-card-v271 compact-commerce-card-v350 ${luxuryProduct.card}`}
                       key={
                         "secondary-hero-" +
                         content.key
@@ -9580,7 +9586,7 @@ const sevenSequenceGuideV377 = [
 
       {selectedDetailProduct && (
         <section className="detail-backdrop" onClick={() => closeProductDetail()}>
-          <div className="detail-panel" onClick={(event) => event.stopPropagation()}>
+          <div className={`detail-panel ${luxuryDetail.panel}`} onClick={(event) => event.stopPropagation()}>
             <div className="detail-header">
               <button className="detail-close" onClick={() => closeProductDetail()}>
                 ‹
@@ -9684,14 +9690,16 @@ const sevenSequenceGuideV377 = [
 
               <section className="detail-price-hero-v273" aria-label="價格與加入購物車">
                 <div>
-                  <p>{getPriceModeLabel(selectedDetailProduct)}</p>
+                  {!displayPrice(selectedDetailProduct).trim().startsWith(getPriceModeLabel(selectedDetailProduct).trim()) && (
+                    <p>{getPriceModeLabel(selectedDetailProduct)}</p>
+                  )}
                   {hasKnownOriginalPrice(selectedDetailProduct) && (
                     <span className="original-price">
                       {displayOriginalPrice(selectedDetailProduct)}
                     </span>
                   )}
                   <strong className={`price ${hasInquiryPrice(selectedDetailProduct) ? "inquiry" : ""}`}>
-                    {displayPrice(selectedDetailProduct)}
+                    {renderLuxuryCardPrice(displayPrice(selectedDetailProduct))}
                   </strong>
                   <em>{getPriceNote(selectedDetailProduct)}</em>
                 </div>
@@ -9837,7 +9845,7 @@ const sevenSequenceGuideV377 = [
           onClick={closeBundleOfferDetail}
         >
           <div
-            className="detail-panel"
+            className={`detail-panel ${luxuryDetail.panel}`}
             onClick={(event) =>
               event.stopPropagation()
             }

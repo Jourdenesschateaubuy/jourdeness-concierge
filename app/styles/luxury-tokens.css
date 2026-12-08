@@ -1,0 +1,27 @@
+:root {
+  --luxury-bg: #FFFCF7;
+  --luxury-surface: #F4EBDE;
+  --luxury-gold: #B69A67;
+  --luxury-gold-dark: #927549;
+  --luxury-primary: #4B3026;
+  --luxury-price: #943B43;
+  --luxury-muted: #766E66;
+  --luxury-border: #E5D9C7;
+  --luxury-white: #FFFFFF;
+  --luxury-radius: 12px;
+  --luxury-radius-small: 6px;
+  --luxury-space-1: 4px;
+  --luxury-space-2: 8px;
+  --luxury-space-3: 12px;
+  --luxury-space-4: 16px;
+  --luxury-space-5: 24px;
+  --luxury-space-6: 32px;
+  --luxury-page-padding: 16px;
+  --luxury-card-gap: 12px;
+  --luxury-button-height: 48px;
+  --luxury-mobile-width: 520px;
+  --luxury-product-ratio: 750 / 795;
+  --luxury-hero-ratio: 750 / 900;
+  --luxury-card-shadow: 0 3px 12px rgba(75, 48, 38, .045);
+  --luxury-font: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}

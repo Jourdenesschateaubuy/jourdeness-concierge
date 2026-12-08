@@ -1,0 +1,359 @@
+/* V4 product cards. Explicit scope wins over legacy global rules. */
+.card:global(.commerce-product-card.compact-commerce-card-v350) {
+  box-sizing: border-box;
+  position: relative;
+  min-width: 0;
+  display: flex !important;
+  flex-direction: column !important;
+  background: var(--luxury-bg) !important;
+  border: 1px solid var(--luxury-border) !important;
+  border-radius: var(--luxury-radius) !important;
+  box-shadow: var(--luxury-card-shadow) !important;
+  overflow: hidden;
+  font-family: var(--luxury-font);
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-image) {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: var(--luxury-product-ratio) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: var(--luxury-surface) !important;
+  border-radius: 0 !important;
+  overflow: hidden;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-image) img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  padding: 0 !important;
+  object-fit: contain !important;
+  transform: none !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-info) {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-width: 0;
+  gap: 8px !important;
+  padding: 12px !important;
+  background: var(--luxury-bg) !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-card-title-zone-v365) {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: flex-start !important;
+  gap: 4px !important;
+  height: auto !important;
+  min-height: 44px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-card-title-slot-v364) {
+  width: 100%;
+  height: auto !important;
+  min-height: 44px !important;
+  justify-content: flex-start !important;
+  align-items: flex-start !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-card-title-slot-v364) h3 {
+  position: static !important;
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: var(--luxury-primary) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
+  letter-spacing: .01em !important;
+  text-align: left !important;
+  text-wrap: wrap !important;
+  overflow-wrap: anywhere;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.compact-card-status-v350) {
+  position: static !important;
+  display: flex !important;
+  flex-wrap: wrap;
+  align-self: flex-start !important;
+  gap: 4px !important;
+  margin: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.compact-card-status-v350) span,
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.seven-sequence-badge-v354) {
+  display: inline-flex !important;
+  align-items: center;
+  align-self: flex-start !important;
+  padding: 3px 7px !important;
+  border: 1px solid var(--luxury-border);
+  border-radius: 4px !important;
+  background: var(--luxury-surface) !important;
+  color: var(--luxury-primary) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.compact-price-block-v350) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: flex-end !important;
+  gap: 2px !important;
+  min-height: 49px !important;
+  height: auto !important;
+  margin-top: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.original-price) {
+  color: var(--luxury-muted) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  text-decoration: line-through;
+  margin: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.price) {
+  color: var(--luxury-price) !important;
+  font-size: 23px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -.03em !important;
+  font-variant-numeric: tabular-nums;
+  margin: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.price.inquiry) {
+  color: var(--luxury-primary) !important;
+  font-size: 14px !important;
+  letter-spacing: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-card-actions-v358) {
+  display: flex !important;
+  width: 100%;
+  margin: 2px 0 0 !important;
+  padding: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.cart-card-button-v358) {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px !important;
+  width: 100% !important;
+  height: var(--luxury-button-height) !important;
+  min-height: var(--luxury-button-height) !important;
+  border: 1px solid var(--luxury-primary) !important;
+  border-radius: var(--luxury-radius-small) !important;
+  background: var(--luxury-primary) !important;
+  color: var(--luxury-white) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: .04em;
+  box-shadow: none !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.cart-card-button-v358) svg {
+  width: 16px !important;
+  height: 16px !important;
+  flex-shrink: 0;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.cart-card-button-v358):disabled {
+  background: var(--luxury-surface) !important;
+  border-color: var(--luxury-border) !important;
+  color: var(--luxury-muted) !important;
+  cursor: not-allowed;
+}
+.card:focus-visible,
+.card button:focus-visible,
+.card:global(.admin-v2-product-selected) {
+  outline: 2px solid var(--luxury-gold-dark) !important;
+  outline-offset: -2px;
+}
+
+
+/* V4 unified card refinement */
+.card:global(.commerce-product-card.compact-commerce-card-v350) {
+  min-height: 0 !important;
+  height: auto !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.featured-image) {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: var(--luxury-product-ratio) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.featured-image) img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  transform: none !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-image),
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.featured-image) {
+  background: #fff !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-info) {
+  gap: 6px !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-card-title-zone-v365) {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.product-card-title-slot-v364) {
+  min-height: 44px !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.compact-price-block-v350) {
+  width: 100% !important;
+  min-height: 44px !important;
+  align-items: flex-start !important;
+  text-align: left !important;
+  margin: auto 0 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.price),
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.original-price) {
+  width: 100% !important;
+  text-align: left !important;
+}
+.priceLabel {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  white-space: pre-wrap;
+}
+.priceAmount {
+  font-size: clamp(19px, 5vw, 24px) !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) :global(.cart-card-button-v358) {
+  flex-basis: auto !important;
+}
+:global(.home-product-grid.collection-product-grid.collection-grid-v22):has(> .card) {
+  gap: var(--luxury-card-gap) !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+:global(.search-panel.search-page-view.collection-page-v22):has(.card) {
+  background: #F8F4ED !important;
+}
+/* V4 offer integration: shared brand tokens, distinct multi-plan layout. */
+.promo:global(.monthly-offer-card-v380) {
+  min-width: 0;
+  display: flex !important;
+  flex-direction: column !important;
+  background: var(--luxury-bg) !important;
+  border: 1px solid var(--luxury-border) !important;
+  border-radius: var(--luxury-radius) !important;
+  box-shadow: var(--luxury-card-shadow) !important;
+  overflow: hidden;
+  font-family: var(--luxury-font);
+}
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-image-button-v381) {
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: white !important;
+}
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-image-v381) {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: var(--luxury-product-ratio) !important;
+  background: white !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden;
+}
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-image-v381) img {
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  object-fit: contain !important;
+  transform: none !important;
+}
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-content-v381) {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  min-width: 0;
+  gap: 6px !important;
+  padding: 12px !important;
+}
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-badge-v380) {
+  border: 1px solid var(--luxury-border) !important;
+  border-radius: 4px !important;
+  background: var(--luxury-surface) !important;
+  color: var(--luxury-primary) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 3px 7px !important;
+}
+.promo:global(.monthly-offer-card-v380) h3 {
+  color: var(--luxury-primary) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
+  text-align: left !important;
+  overflow-wrap: anywhere;
+  margin: 0 !important;
+}
+.promo:global(.monthly-offer-card-v380) p {
+  color: var(--luxury-muted) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 1.55 !important;
+  margin: 0 !important;
+}
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-price-list-v386) {
+  display: grid !important;
+  width: 100%;
+  gap: 4px !important;
+  padding-top: 4px;
+  margin-top: auto !important;
+  color: var(--luxury-price) !important;
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  line-height: 1.45 !important;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-content-v381) > button {
+  width: 100% !important;
+  min-height: var(--luxury-button-height) !important;
+  border: 1px solid var(--luxury-primary) !important;
+  border-radius: var(--luxury-radius-small) !important;
+  background: var(--luxury-primary) !important;
+  color: white !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-content-v381) > button:disabled {
+  background: var(--luxury-surface) !important;
+  color: var(--luxury-muted) !important;
+  border-color: var(--luxury-border) !important;
+}
+.promo button:focus-visible,
+.promo:global(.admin-v2-product-selected) {
+  outline: 2px solid var(--luxury-gold-dark) !important;
+  outline-offset: -2px;
+}
+:global(.monthly-offer-grid-v380):has(> .promo) {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: var(--luxury-card-gap) !important;
+}
