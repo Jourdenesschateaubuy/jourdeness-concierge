@@ -20,6 +20,18 @@ export async function POST(
     }>;
   }
 ) {
+  // V4.0 Sandbox Safety Guard
+  if (process.env.JOURDENESS_DEV_SANDBOX === "true") {
+    return NextResponse.json(
+      {
+        error: "Disabled in V4 sandbox."
+      },
+      {
+        status: 403
+      }
+    );
+  }
+
   const params =
     await context.params;
 

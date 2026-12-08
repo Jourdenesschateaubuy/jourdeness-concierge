@@ -1,3 +1,13 @@
+// V4 Sandbox Background Worker Guard
+if (
+  process.env.JOURDENESS_DEV_SANDBOX === "true" ||
+  /(?:^|[\\/])Jourdeness-V4(?:[\\/]|$)/i.test(process.cwd()) ||
+  /(?:^|[\\/])Jourdeness-V4(?:[\\/]|$)/i.test(process.argv[1] ?? "")
+) {
+  console.error("Blocked: V4 sandbox media operation.");
+  process.exit(1);
+}
+
 import {
   Pool,
   neonConfig,

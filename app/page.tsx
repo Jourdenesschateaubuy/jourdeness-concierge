@@ -5559,6 +5559,12 @@ const sevenSequenceGuideV377 = [
   }, []);
 
   const startLineBinding = useCallback(async () => {
+    // V4 Sandbox LINE Guard
+    if (process.env.NEXT_PUBLIC_JOURDENESS_DEV_SANDBOX === "true") {
+      setLineBindingStatus("unavailable");
+      setLineBindingMessage("Sandbox: LINE binding disabled.");
+      return;
+    }
     if (!LINE_LIFF_ID) {
       setLineBindingStatus("unavailable");
       setLineBindingMessage("LINE 綁定尚未啟用");
@@ -5922,6 +5928,12 @@ const sevenSequenceGuideV377 = [
   }, []);
 
   useEffect(() => {
+    // V4 Sandbox LINE Auto Init Guard
+    if (process.env.NEXT_PUBLIC_JOURDENESS_DEV_SANDBOX === "true") {
+      setLineBindingStatus("unavailable");
+      return;
+    }
+
     if (!LINE_LIFF_ID) {
       setLineBindingStatus("unavailable");
       return;
@@ -6835,6 +6847,13 @@ const sevenSequenceGuideV377 = [
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    // V4 Sandbox Order Guard
+    if (process.env.NEXT_PUBLIC_JOURDENESS_DEV_SANDBOX === "true") {
+      setSubmitStatus("error");
+      setSubmitMessage("Sandbox: order submission disabled.");
+      return;
+    }
 
     if (
       cartItems.length === 0 &&

@@ -39,6 +39,17 @@ type OrderRequest = {
 export async function POST(
   request: Request
 ) {
+  // V4 Sandbox Order API Guard
+  if (process.env.JOURDENESS_DEV_SANDBOX === "true") {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "Sandbox: order creation disabled."
+      },
+      { status: 403 }
+    );
+  }
+
   try {
     const body =
       (await request.json()) as OrderRequest;
