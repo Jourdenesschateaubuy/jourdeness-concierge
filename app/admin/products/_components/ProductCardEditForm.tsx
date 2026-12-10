@@ -763,31 +763,7 @@ return (
             </label>
           </div>
 
-          <div className={styles.cardPreview}>
-            <small>即時預覽</small>
 
-            {status !== "active" && (
-              <span className={styles.previewBadge}>
-                {statusLabels[status]}
-              </span>
-            )}
-
-            <strong>{name || "商品名稱"}</strong>
-
-            {originalPrice && (
-              <del>{formatOriginalPricePreview(originalPrice)}</del>
-            )}
-
-            <b>
-              {price
-                  ? formatSellingPricePreview(price, category)
-                  : "尚未設定售價"}
-            </b>
-
-            <button type="button" disabled>
-              加入
-            </button>
-          </div>
         </div>
       )}
 
@@ -1202,6 +1178,34 @@ return (
         onSelect={addGalleryImage}
       />
 
+      <aside className={styles.workspacePreview}>
+          <div className={styles.cardPreview}>
+            <small>商品卡草稿預覽（非完整商城）</small>
+            {primaryImage ? <img className={styles.v4PreviewImage} src={primaryImage} alt={name || "商品圖片"} /> : null}
+
+            {status !== "active" && (
+              <span className={styles.previewBadge}>
+                {statusLabels[status]}
+              </span>
+            )}
+
+            <strong>{name || "商品名稱"}</strong>
+
+            {originalPrice && (
+              <del>{formatOriginalPricePreview(originalPrice)}</del>
+            )}
+
+            <b>
+              {price
+                  ? formatSellingPricePreview(price, category)
+                  : "尚未設定售價"}
+            </b>
+
+            <button type="button" disabled>
+              加入
+            </button>
+          </div>
+      </aside>
       <div className={styles.actions}>
         <Link href="/admin">返回管理</Link>
 

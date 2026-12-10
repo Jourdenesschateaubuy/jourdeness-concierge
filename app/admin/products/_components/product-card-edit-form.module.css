@@ -1,4 +1,4 @@
-﻿.form {
+.form {
   width: min(100%, 620px);
   margin: 0 auto;
   padding-bottom: 110px;
@@ -492,3 +492,60 @@
   accent-color: #9f2638;
   cursor: pointer;
 }
+
+/* V4 admin draft preview: shared brand tokens, not storefront renderer */
+.cardPreview.cardPreview {
+  box-sizing: border-box;
+  width: min(100%, 260px);
+  margin-inline: auto;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--luxury-bg, #FFFCF7);
+  border: 1px solid var(--luxury-border, #E5D9C7);
+  border-radius: var(--luxury-radius, 12px);
+  color: var(--luxury-primary, #4B3026);
+  text-align: left;
+}
+.cardPreview.cardPreview > .v4PreviewImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 750 / 795;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 6px;
+}
+.cardPreview.cardPreview > strong {
+  color: var(--luxury-primary, #4B3026);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.cardPreview.cardPreview > b {
+  color: var(--luxury-price, #943B43);
+  font-size: 23px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.cardPreview.cardPreview > del,
+.cardPreview.cardPreview > small {
+  color: var(--luxury-muted, #766E66);
+  font-size: 12px;
+}
+.cardPreview.cardPreview > button {
+  min-height: var(--luxury-button-height, 48px);
+  border-radius: 6px;
+  background: var(--luxury-primary, #4B3026);
+  color: #fff;
+}
+
+/* V4 workspace layout */
+.form.form { width: min(100%, 1120px); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 18px; align-items: start; padding-bottom: 40px; }
+.form > .tabs, .form > .actions { grid-column: 1 / -1; }
+.form > .panel { grid-column: 1; min-width: 0; }
+.workspacePreview { grid-column: 2; grid-row: 2; position: sticky; top: 84px; min-width: 0; padding: 16px; background: #F4EBDE; border: 1px solid #E5D9C7; border-radius: 12px; }
+.form > .actions { position: static; }
+.form input, .form select, .form textarea { box-sizing: border-box; min-width: 0; }
+.form .activeTab, .actions button { background: #4B3026; color: #fff; }
+@media (max-width: 900px) { .form.form { grid-template-columns: minmax(0, 1fr); } .workspacePreview { grid-column: 1; grid-row: auto; position: static; } }

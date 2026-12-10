@@ -127,7 +127,9 @@ const styles: Record<
     display: "grid",
     placeItems: "center",
     overflow: "hidden",
-    minHeight: 220,
+    width: "min(100%, 240px)",
+    aspectRatio: "750 / 795",
+    boxSizing: "border-box",
     border:
       "1px solid rgba(140,41,64,.12)",
     borderRadius: 14,
@@ -137,7 +139,7 @@ const styles: Record<
   image: {
     display: "block",
     width: "100%",
-    maxHeight: 360,
+    height: "100%",
     objectFit: "contain",
   },
 

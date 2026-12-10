@@ -652,7 +652,7 @@ export default function ProductDetailStudioEditor({
           <span className={styles.sectionStep}>3</span>
           <div>
             <h3>價格與購買區</h3>
-            <p>對應右側紅色價格卡與加入購物車按鈕。</p>
+            <p>對應右側價格資訊與加入購物車按鈕。</p>
           </div>
         </div>
 

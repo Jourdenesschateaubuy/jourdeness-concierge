@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import {  useState } from "react";
 import Link from "next/link";
@@ -48,6 +48,9 @@ export default function ProductForm({
   initialCategoryIds,
 }: ProductFormProps) {
   const [tab, setTab] = useState<Tab>("card");
+  const [draftImage, setDraftImage] = useState(product?.image ?? "");
+  const [draftName, setDraftName] = useState(product?.name ?? "");
+  const [draftPrice, setDraftPrice] = useState(String(product?.salePriceAmount ?? normalizeSellingPriceInput(product?.price ?? "")));
 
   const initialOriginalPrice = String(
     product?.originalPriceAmount ??
@@ -115,7 +118,7 @@ export default function ProductForm({
           <div className={styles.grid}>
             <div className={`${styles.span2} ${styles.imageField}`}>
               <span>商品圖片 *</span>
-              <ProductImageUploader initialImage={product?.image ?? ""} />
+              <ProductImageUploader initialImage={product?.image ?? ""} onImageChange={setDraftImage} />
             </div>
 
             <label className={styles.span2}>
@@ -123,7 +126,7 @@ export default function ProductForm({
               <input
                 name="name"
                 required
-                defaultValue={product?.name ?? ""}
+                value={draftName} onChange={(event) => setDraftName(event.target.value)}
               />
             </label>
 
@@ -182,10 +185,7 @@ export default function ProductForm({
                   name="price"
                   required
                   inputMode="numeric"
-                  defaultValue={String(
-                    product?.salePriceAmount ??
-                      normalizeSellingPriceInput(product?.price ?? "")
-                  )}
+                  value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)}
                   placeholder="例如：2160"
                 />
               </label>
@@ -381,6 +381,16 @@ export default function ProductForm({
         </div>
       </div>
 
+      <aside className={styles.workspacePreview}>
+        <p>商品卡草稿預覽（非完整商城）</p>
+        <div className={styles.draftCard}>
+          {draftImage ? <img src={draftImage} alt={draftName || "商品圖片"} /> : <div className={styles.draftPlaceholder}>尚未設定商品圖片</div>}
+          <strong>{draftName || "商品名稱"}</strong>
+          {showOriginalPrice && originalPrice && <del>原價 $ {originalPrice}</del>}
+          <b>{draftPrice ? `NT$ ${draftPrice}` : "尚未設定售價"}</b>
+          <button type="button" disabled>{status === "active" ? "加入" : status === "sold_out" ? "售罄" : status === "coming_soon" ? "新品預告" : "下架"}</button>
+        </div>
+      </aside>
       <div className={styles.actions}>
         <Link href="/admin/products">取消</Link>
         <button type="submit">{submitLabel}</button>

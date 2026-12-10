@@ -501,3 +501,8 @@
     font-weight: 900;
   }
 }
+
+/* V4 workspace layout */
+.phoneFrame { box-sizing: border-box; width: min(100%, 440px); }
+.storefrontFrame { min-width: 0; max-width: 100%; }
+@media (max-width: 1200px) { .phoneFrame { width: min(100%, 390px); } }

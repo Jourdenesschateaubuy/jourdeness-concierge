@@ -478,7 +478,7 @@ export default function ProductStudioEditor({
           </div>
 
           <small>
-            常用比例：1 : 1.06
+            建議尺寸：750 × 795 px（1 : 1.06）
           </small>
         </div>
 

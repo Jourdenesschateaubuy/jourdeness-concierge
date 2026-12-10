@@ -924,7 +924,8 @@ function addGalleryImage(
                 styles.cardPreview
               }
             >
-              <small>即時預覽</small>
+              <small>商品卡草稿預覽（非完整商城）</small>
+              {coverImage ? <img className={styles.v4PreviewImage} src={coverImage} alt={name || "組合圖片"} /> : null}
 
               {status !== "active" && (
                 <span
