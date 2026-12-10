@@ -4,6 +4,9 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import styles from "./bundle-offer-create-form.module.css";
+import V4PreviewWorkspace from "../../_components/V4PreviewWorkspace";
+import V4BundleRuleDraft from "./V4BundleRuleDraft";
+import workspace from "./v4-bundle-rule-workspace.module.css";
 
 import MediaPicker, {
   type PickerMediaAsset,
@@ -742,7 +745,8 @@ export default function BundleOfferCreateForm({
   }
 
   return (
-    <div className={styles.page}>
+    <div className={workspace.layout}>
+    <div className={`${styles.page} ${workspace.editor}`}>
       {mode !== "edit" && (
         <>
       <section
@@ -780,7 +784,7 @@ export default function BundleOfferCreateForm({
                 style={{
                   width: "100%",
                   height: "100%",
-                  objectFit: "cover",
+                  objectFit: "contain",
                   display: "block",
                 }}
               />
@@ -1890,231 +1894,6 @@ export default function BundleOfferCreateForm({
         </div>
       </section>
 
-      <section
-        style={{
-          border: "1px solid #eadfda",
-          borderRadius: 18,
-          padding: 24,
-          background: "#fff",
-        }}
-      >
-        <h2>
-          {bundleType === "mix_match"
-            ? `${sectionNumber(7)}. 建立前預覽`
-            : `${sectionNumber(6)}. 建立前預覽`}
-        </h2>
-
-        {bundleType === "buy_get" ? (
-          !selectedItems.some((item) => item.role === "buy") &&
-          !selectedItems.some((item) => item.role === "free") ? (
-            <p>
-              選擇購買商品與贈送商品後，這裡會顯示完整活動摘要。
-            </p>
-          ) : (
-            <div
-              style={{
-                display: "grid",
-                gap: 12,
-                marginTop: 16,
-              }}
-            >
-              <div>
-                <strong>
-                  {name.trim() || "尚未輸入組合優惠名稱"}
-                </strong>
-              </div>
-
-              <div>買送活動</div>
-
-              <div>
-                <strong>購買商品池：</strong>
-              </div>
-
-              {selectedItems.some((item) => item.role === "buy") ? (
-                <div
-                  style={{
-                    display: "grid",
-                    gap: 6,
-                  }}
-                >
-                  {selectedItems
-                    .filter((item) => item.role === "buy")
-                    .map((item) => {
-                      const product = products.find(
-                        (candidate) =>
-                          candidate.id === item.productId
-                      );
-
-                      if (!product) return null;
-
-                      return (
-                        <div key={`${item.productId}-buy`}>
-                          {product.displayCode}
-                          {"　"}
-                          {product.name}
-                        </div>
-                      );
-                    })}
-                </div>
-              ) : (
-                <div>尚未選擇購買商品</div>
-              )}
-
-              <div>
-                <strong>贈送商品池：</strong>
-              </div>
-
-              {selectedItems.some((item) => item.role === "free") ? (
-                <div
-                  style={{
-                    display: "grid",
-                    gap: 6,
-                  }}
-                >
-                  {selectedItems
-                    .filter((item) => item.role === "free")
-                    .map((item) => {
-                      const product = products.find(
-                        (candidate) =>
-                          candidate.id === item.productId
-                      );
-
-                      if (!product) return null;
-
-                      return (
-                        <div key={`${item.productId}-free`}>
-                          {product.displayCode}
-                          {"　"}
-                          {product.name}
-                        </div>
-                      );
-                    })}
-                </div>
-              ) : (
-                <div>尚未選擇贈送商品</div>
-              )}
-
-              <div>
-                買送規則：
-                買 {buyQuantity || "指定"} 送{" "}
-                {freeQuantity || "指定"}
-              </div>
-
-              <div>
-                活動售價：
-                {normalizedOfferPrice > 0
-                  ? `NT$${normalizedOfferPrice.toLocaleString()}`
-                  : "尚未設定"}
-              </div>
-
-              <div>
-                狀態：
-                {status === "active"
-                  ? "上架中"
-                  : status === "inactive"
-                    ? "下架"
-                    : status === "coming_soon"
-                      ? "新品預告"
-                      : "售罄"}
-              </div>
-            </div>
-          )
-        ) : !selectedItems.length ? (
-          <p>
-            選擇商品後，這裡會顯示完整組合摘要。
-          </p>
-        ) : (
-          <div
-            style={{
-              display: "grid",
-              gap: 12,
-              marginTop: 16,
-            }}
-          >
-            <div>
-              <strong>
-                {name.trim() || "尚未輸入組合優惠名稱"}
-              </strong>
-            </div>
-
-            <div>
-              {bundleType === "fixed_bundle"
-                ? "固定組合"
-                : "任選組合"}
-            </div>
-
-            <div>
-              {selectedItems.map((item) => {
-                const product = products.find(
-                  (candidate) =>
-                    candidate.id === item.productId
-                );
-
-                if (!product) return null;
-
-                return (
-                  <div key={`${item.productId}-${item.role}`}>
-                    {product.displayCode}
-                    {"　"}
-                    {product.name}
-                    {item.role === "free" ? "（贈品）" : ""}
-
-                    {bundleType === "fixed_bundle" ? (
-                      <>
-                        {" × "}
-                        {item.quantity}
-                      </>
-                    ) : (
-                      <>・可選</>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {bundleType === "fixed_bundle" ? (
-              <div>
-                一般商品合計：
-                NT${originalTotal.toLocaleString()}
-              </div>
-            ) : (
-              <div>
-                任選規則：
-                任選 {requiredQuantity || "指定"} 件
-                {allowSameProduct
-                  ? "・可同款重複"
-                  : "・每款限 1 件"}
-              </div>
-            )}
-
-            <div>
-              優惠價：
-              {normalizedOfferPrice > 0
-                ? `NT$${normalizedOfferPrice.toLocaleString()}`
-                : "尚未設定"}
-            </div>
-
-            {bundleType === "fixed_bundle" &&
-            savings > 0 ? (
-              <div>
-                現省：NT${savings.toLocaleString()}
-              </div>
-            ) : null}
-
-            <div>
-              狀態：
-              {status === "active"
-                ? "上架中"
-                : status === "inactive"
-                  ? "下架"
-                  : status === "coming_soon"
-                    ? "新品預告"
-                    : "售罄"}
-            </div>
-          </div>
-        )}
-      </section>
-
       {error ? (
         <div
           style={{
@@ -2144,6 +1923,18 @@ export default function BundleOfferCreateForm({
             ? "儲存修改"
             : "建立組合優惠"}
       </button>
+    </div>
+    <aside className={workspace.preview}>
+      <V4PreviewWorkspace>
+        <V4BundleRuleDraft name={name} image={coverImage} status={status}
+          bundleType={bundleType} unitLabel={unitLabel} priceAmount={priceAmount}
+          buyQuantity={buyQuantity} freeQuantity={freeQuantity} allowSameProduct={allowSameProduct}
+          plans={mixMatchPlans} items={selectedItems.map(item => ({...item,
+            name: products.find(product => product.id === item.productId)?.name ?? `P-${item.productId}`,
+            image: products.find(product => product.id === item.productId)?.image ?? ""
+          }))} />
+      </V4PreviewWorkspace>
+    </aside>
     </div>
   );
 }

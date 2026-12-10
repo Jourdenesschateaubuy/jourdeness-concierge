@@ -1,4 +1,7 @@
 "use client";
+import { splitBundlePriceRows } from "./components/v4-bundle-price";
+import V4BundleDetail from "./components/V4BundleDetail";
+import V4BundleCard, { V4BundleImage } from "./components/V4BundleCard";
 import V4ProductCard, { renderV4CardPrice } from "./components/V4ProductCard";
 import V4ProductInfo from "./components/V4ProductInfo";
 
@@ -3819,12 +3822,7 @@ const sevenSequenceGuideV377 = [
                   : null;
 
               const priceParts =
-                item.price
-                  .split("｜")
-                  .map((part) =>
-                    part.trim()
-                  )
-                  .filter(Boolean);
+                splitBundlePriceRows(item.price);
 
               const offerImage =
                 offer
@@ -3879,6 +3877,12 @@ const sevenSequenceGuideV377 = [
                       : undefined
                   }
                 >
+                  <V4BundleCard
+                    badge={item.badge}
+                    name={item.title}
+                    description={item.description}
+                    priceRows={priceParts}
+                    visual={(
                   <button
                     type="button"
                     className="monthly-offer-image-button-v381"
@@ -3901,48 +3905,10 @@ const sevenSequenceGuideV377 = [
                       item.title
                     }
                   >
-                    <div className="monthly-offer-image-v381">
-                      {offerImage ? (
-                        <img
-                          src={offerImage}
-                          alt={item.title}
-                          loading="lazy"
-                          onError={(event) => {
-                            event.currentTarget.style.display =
-                              "none";
-                          }}
-                        />
-                      ) : (
-                        <span>
-                          商品圖片待補
-                        </span>
-                      )}
-                    </div>
+                    <V4BundleImage src={offerImage || ""} name={item.title} lazy />
                   </button>
-
-                  <div className="monthly-offer-content-v381">
-                    <span className="monthly-offer-badge-v380">
-                      {item.badge}
-                    </span>
-                    <h3>{item.title}</h3>
-                    <p>{item.description}</p>
-
-                    <strong className="monthly-offer-price-list-v386">
-                      {priceParts.map(
-                        (part, index) => (
-                          <span
-                            key={
-                              item.key +
-                              "-price-" +
-                              index
-                            }
-                          >
-                            {part}
-                          </span>
-                        )
-                      )}
-                    </strong>
-
+                    )}
+                    action={(
                     <button
                       type="button"
                       onClick={() => {
@@ -3971,7 +3937,8 @@ const sevenSequenceGuideV377 = [
                           ? "查看組合"
                           : "查看優惠"}
                     </button>
-                  </div>
+                    )}
+                  />
                 </article>
               );
             }
@@ -9841,182 +9808,11 @@ const sevenSequenceGuideV377 = [
             </div>
 
             <div className="detail-content commerce-detail-content-v21">
-              <div className="detail-title-row commerce-detail-title-v21">
-                <div>
-                  <div className="detail-commerce-badge-row">
-                    <p className="series-label">
-                      {selectedBundleOffer.series || "組合優惠"}
-                    </p>
-
-                    <span className="detail-commerce-badge">
-                      組合優惠
-                    </span>
-                  </div>
-
-                  <h1>{selectedBundleOffer.name}</h1>
-
-                  {selectedBundleOffer.cardSubtitle ? (
-                    <p className="detail-description">
-                      {selectedBundleOffer.cardSubtitle}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-
-              <section
-                className="detail-price-hero-v273"
-                aria-label="優惠價格"
-              >
-                <div>
-                  <p>優惠價格</p>
-
-                  {selectedBundleOffer.cardOriginalPriceText ? (
-                    <span className="original-price">
-                      {selectedBundleOffer.cardOriginalPriceText}
-                    </span>
-                  ) : null}
-
-                  {selectedBundleOffer.cardPriceText ? (
-                    <strong className="price">
-                      {selectedBundleOffer.cardPriceText}
-                    </strong>
-                  ) : null}
-                </div>
-
-                <div className="detail-price-actions-v273">
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() =>
-                      addBundleOfferToCart(
-                        selectedBundleOffer
-                      )
-                    }
-                  >
-                    {selectedBundleOffer.bundleType ===
-                    "mix_match"
-                      ? "選擇搭配"
-                      : "加入購物車"}
-                  </button>
-                </div>
-              </section>
-
-              <section className="detail-info-block product-summary-card commerce-summary-v21">
-                <h3>商品資訊</h3>
-
-                <div className="product-info-lines product-info-lines-v316">
-                  {selectedBundleOffer.spec ? (
-                    <div className="product-info-row-v316 product-spec-row-v316">
-                      <span className="product-info-label-v316">
-                        規格／組合內容
-                      </span>
-
-                      <p>{selectedBundleOffer.spec}</p>
-                    </div>
-                  ) : null}
-
-                  {selectedBundleOffer.expiryNote ? (
-                    <div className="product-info-row-v316 product-expiry-row-v316">
-                      <span className="product-info-label-v316">
-                        效期
-                      </span>
-
-                      <p>{selectedBundleOffer.expiryNote}</p>
-                    </div>
-                  ) : null}
-                </div>
-
-                {selectedBundleOffer.intro ? (
-                  <p className="product-intro-text">
-                    {selectedBundleOffer.intro}
-                  </p>
-                ) : null}
-              </section>
-
-              <section
-                className="detail-service-grid-v21"
-                aria-label="購買服務提醒"
-              >
-                <div>
-                  <strong>滿額免運</strong>
-                  <span>滿 NT$3,000 享免運</span>
-                </div>
-
-                <div>
-                  <strong>宅配出貨</strong>
-                  <span>目前僅提供宅配</span>
-                </div>
-
-                <div>
-                  <strong>LINE 確認</strong>
-                  <span>庫存效期確認</span>
-                </div>
-              </section>
-
-              {/* Bundle Offer 03-07 */}
-
-              {(selectedBundleOffer.features?.length ?? 0) > 0 && (
-                <section className="detail-info-block">
-                  <h3>商品特色</h3>
-
-                  {selectedBundleOffer.features?.map(
-                    (bullet, index) => (
-                      <p
-                        key={`bundle-feature-${selectedBundleOffer.id}-${index}`}
-                      >
-                        ・{bullet}
-                      </p>
-                    )
-                  )}
-                </section>
-              )}
-
-              {(selectedBundleOffer.expandedInfo?.length ?? 0) > 0 ? (
-                <details className="detail-more-v377">
-                  <summary>
-                    <span>了解更多</span>
-                    <small>展開完整產品資訊</small>
-                  </summary>
-
-                  <div className="detail-more-content-v377">
-                    {selectedBundleOffer.expandedInfo?.map(
-                      (item, index) => (
-                        <section
-                          key={`bundle-more-${selectedBundleOffer.id}-${index}`}
-                        >
-                          <h4>{item.title}</h4>
-                          <p>{item.content}</p>
-                        </section>
-                      )
-                    )}
-                  </div>
-                </details>
-              ) : null}
-
-              {(selectedBundleOffer.suitableFor?.length ?? 0) > 0 && (
-                <section className="detail-info-block">
-                  <h3>適合需求</h3>
-
-                  <div className="detail-suitable-tags">
-                    {selectedBundleOffer.suitableFor?.map(
-                      (item, index) => (
-                        <span
-                          key={`bundle-suitable-${selectedBundleOffer.id}-${index}`}
-                        >
-                          {item}
-                        </span>
-                      )
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {selectedBundleOffer.usage ? (
-                <section className="detail-info-block">
-                  <h3>使用方式</h3>
-                  <p>{selectedBundleOffer.usage}</p>
-                </section>
-              ) : null}
+              <V4BundleDetail offer={selectedBundleOffer} action={
+                <button type="button" className="primary" onClick={() => addBundleOfferToCart(selectedBundleOffer)}>
+                  {selectedBundleOffer.bundleType === "mix_match" ? "選擇搭配" : "加入購物車"}
+                </button>
+              } />
 
               {getBundleRelatedProducts(selectedBundleOffer).length > 0 ? (
                 <section className="detail-info-block">

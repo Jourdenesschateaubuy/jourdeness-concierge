@@ -6,3 +6,39 @@
 .controls button:focus-visible { outline: 2px solid var(--luxury-gold-dark); outline-offset: 2px; }
 .stage { overflow: auto; min-width: 0; }
 .viewport { box-sizing: border-box; max-width: none; margin-inline: auto; background: var(--luxury-bg); container-type: inline-size; }
+
+/* G5.7 unified preview */
+.workspace {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+.toolbar {
+    padding: 12px 8px;
+    border-bottom: 1px solid var(--luxury-border);
+    margin-bottom: 12px;
+}
+.toolbar > span {
+    font-weight: 600;
+    color: var(--luxury-primary);
+}
+.controls button {
+    min-width: 44px;
+    min-height: 36px;
+    transition: background 160ms, color 160ms;
+}
+.controls button:hover {
+    border-color: var(--luxury-gold-dark);
+}
+.stage {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    background: var(--luxury-surface);
+    border-radius: var(--luxury-radius);
+}
+.viewport {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    box-shadow: var(--luxury-card-shadow);
+}

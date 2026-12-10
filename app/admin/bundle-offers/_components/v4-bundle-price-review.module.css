@@ -1,0 +1,28 @@
+/* G5.7 unified preview */
+.generate {
+    display: block;
+    width: 100%;
+    min-height: var(--luxury-button-height);
+    padding: 10px 16px;
+    border: 1px solid var(--luxury-primary);
+    border-radius: var(--luxury-radius-small);
+    background: var(--luxury-primary);
+    color: var(--luxury-white);
+    font-family: var(--luxury-font);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    cursor: pointer;
+    transition: background 160ms;
+}
+.generate:not(:disabled):hover {
+    background: #674638;
+}
+.generate:focus-visible {
+    outline: 2px solid var(--luxury-gold-dark);
+    outline-offset: 2px;
+}
+.generate:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}

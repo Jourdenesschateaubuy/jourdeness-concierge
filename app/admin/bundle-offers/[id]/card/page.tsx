@@ -132,6 +132,16 @@ export default async function BundleOfferCardPage({
             bundleOffer.gallery ?? [],
 
           priceSummary,
+          bundleType: bundleOffer.bundleType,
+          unitLabel: bundleOffer.unitLabel,
+          plans: bundleOffer.plans.map(plan => ({
+            code: plan.code,
+            label: plan.label,
+            requiredQuantity: plan.requiredQuantity,
+            buyQuantity: plan.buyQuantity,
+            freeQuantity: plan.freeQuantity,
+            priceAmount: plan.priceAmount,
+          })),
         }}
         categories={categories.map(
           (item) => ({

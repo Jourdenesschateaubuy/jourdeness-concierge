@@ -1,6 +1,10 @@
 "use client";
+import V4BundlePriceReview, { type PricePlan } from "./V4BundlePriceReview";
 
 import Link from "next/link";
+import V4PreviewWorkspace from "../../_components/V4PreviewWorkspace";
+import V4BundleDisplayDraft from "./V4BundleDisplayDraft";
+import workspace from "./v4-bundle-display-workspace.module.css";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -58,6 +62,9 @@ storefrontCategory?: string;
   gallery: string[];
 
   priceSummary: string;
+  bundleType: "fixed_bundle" | "mix_match" | "buy_get";
+  unitLabel: string;
+  plans: PricePlan[];
 };
 
 type Props = {
@@ -66,12 +73,7 @@ type Props = {
   series: SeriesOption[];
 };
 
-const statusLabels: Record<ProductStatus, string> = {
-  active: "上架中",
-  inactive: "下架",
-  coming_soon: "新品預告",
-  sold_out: "售罄",
-};
+
 
 function imageReferenceKey(value: string) {
   const clean = value.trim();
@@ -451,7 +453,7 @@ function addGalleryImage(
 
   return (
     <>
-      <div className={styles.form}>
+      <div className={`${styles.form} ${workspace.form}`} >
         <div
           className={styles.tabs}
           style={{
@@ -875,6 +877,7 @@ function addGalleryImage(
                 </small>
               </label>
 
+              <V4BundlePriceReview bundleType={initialOffer.bundleType} unitLabel={initialOffer.unitLabel} plans={initialOffer.plans} value={cardPriceText} onChange={setCardPriceText} />
               <label>
                 <span>實際組合設定價格</span>
 
@@ -919,44 +922,6 @@ function addGalleryImage(
               </label>
             </div>
 
-            <div
-              className={
-                styles.cardPreview
-              }
-            >
-              <small>商品卡草稿預覽（非完整商城）</small>
-              {coverImage ? <img className={styles.v4PreviewImage} src={coverImage} alt={name || "組合圖片"} /> : null}
-
-              {status !== "active" && (
-                <span
-                  className={
-                    styles.previewBadge
-                  }
-                >
-                  {statusLabels[status]}
-                </span>
-              )}
-
-              <strong>
-                {name || "商品名稱"}
-              </strong>
-
-              {cardSubtitle ? (
-                <span>
-                  {cardSubtitle}
-                </span>
-              ) : null}
-
-              {cardOriginalPriceText ? (
-                <span>
-                  {cardOriginalPriceText}
-                </span>
-              ) : null}
-
-              <b>
-                {cardPriceText || "價格顯示文字"}
-              </b>
-            </div>
           </div>
         )}
 
@@ -1685,6 +1650,16 @@ function addGalleryImage(
             </section>
           </div>
         )}
+
+        <aside className={workspace.aside}>
+          <V4PreviewWorkspace>
+            <V4BundleDisplayDraft tab={tab} id={initialOffer.id} name={name} image={coverImage}
+              gallery={gallery} subtitle={cardSubtitle} originalPrice={cardOriginalPriceText}
+              price={cardPriceText} priceSummary={initialOffer.priceSummary} status={status}
+              category={storefrontCategory} spec={spec} expiry={expiryNote} intro={intro}
+              features={features} expandedInfo={expandedInfo} suitableFor={suitableFor} usage={usage} />
+          </V4PreviewWorkspace>
+        </aside>
 
         {error ? (
           <div

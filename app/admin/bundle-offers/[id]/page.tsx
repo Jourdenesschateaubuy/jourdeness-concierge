@@ -57,6 +57,7 @@ export default async function EditBundleOfferPage({
         initialOffer={{
           id: bundleOffer.id,
           name: bundleOffer.name,
+          coverImage: bundleOffer.coverImage,
           bundleType: bundleOffer.bundleType,
           unitLabel: bundleOffer.unitLabel,
           allowSameProduct: bundleOffer.allowSameProduct,
