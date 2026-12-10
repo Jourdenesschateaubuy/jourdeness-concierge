@@ -1,5 +1,6 @@
 "use client";
 
+import { V4ViewportControls } from "./V4PreviewWorkspace";
 import {
   useCallback,
   useEffect,
@@ -88,6 +89,7 @@ export default function AdminStorefrontShell() {
   const [previewMode, setPreviewMode] = useState(false);
   const [selection, setSelection] = useState<StudioSelection>(null);
   const [frameKey, setFrameKey] = useState(0);
+  const [previewWidth, setPreviewWidth] = useState(390);
 
   const postToPreview = useCallback((message: Record<string, unknown>) => {
     storefrontFrameRef.current?.contentWindow?.postMessage(
@@ -444,11 +446,14 @@ export default function AdminStorefrontShell() {
               <span className={styles.liveDot} />
               手機網站預覽
             </div>
-            <span>單擊選取｜雙擊商品詳情</span>
+            <V4ViewportControls width={previewWidth} onChange={setPreviewWidth} />
           </div>
 
           <div className={styles.phoneStage}>
-            <div className={styles.phoneFrame}>
+            <div
+  className={styles.phoneFrame}
+  style={{ width: previewWidth + 32, minWidth: previewWidth + 32, maxWidth: "none" }}
+>
               <div className={styles.phoneSpeaker} />
               <iframe
                 key={frameKey}

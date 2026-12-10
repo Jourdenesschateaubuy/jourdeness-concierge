@@ -1,4 +1,6 @@
 "use client";
+import V4PreviewWorkspace from "../../_components/V4PreviewWorkspace";
+import V4CardDraft from "./V4CardDraft";
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -12,6 +14,7 @@ import type {
   ProductStatus,
 } from "../../../../lib/product-repository";
 import ProductImageUploader from "./ProductImageUploader";
+import V4DetailDraft from "./V4DetailDraft";
 import ProductCatalogFields from "./ProductCatalogFields";
 import MediaPicker, {
   type PickerMediaAsset,
@@ -433,7 +436,7 @@ return (
             </div>
 
             <ProductImageUploader
-              initialImage={product.image ?? ""}
+              initialImage={primaryImage}
               onUploadingChange={setImageUploading}
               onImageChange={(nextImage) => {
                 setPrimaryImage(nextImage);
@@ -1179,32 +1182,17 @@ return (
       />
 
       <aside className={styles.workspacePreview}>
-          <div className={styles.cardPreview}>
-            <small>商品卡草稿預覽（非完整商城）</small>
-            {primaryImage ? <img className={styles.v4PreviewImage} src={primaryImage} alt={name || "商品圖片"} /> : null}
-
-            {status !== "active" && (
-              <span className={styles.previewBadge}>
-                {statusLabels[status]}
-              </span>
-            )}
-
-            <strong>{name || "商品名稱"}</strong>
-
-            {originalPrice && (
-              <del>{formatOriginalPricePreview(originalPrice)}</del>
-            )}
-
-            <b>
-              {price
-                  ? formatSellingPricePreview(price, category)
-                  : "尚未設定售價"}
-            </b>
-
-            <button type="button" disabled>
-              加入
-            </button>
-          </div>
+        <V4PreviewWorkspace>
+          {tab === "detail" ? <V4DetailDraft
+            id={product.id} name={name} image={primaryImage} gallery={gallery} status={status}
+            originalPrice={showOriginalPrice ? originalPrice : ""} price={price} priceNote={priceNote}
+            spec={spec} expiry={expiryNote} expiring={false} expiryPrimary={expiryNote}
+            intro={intro || product.description || ""} features={features} suitableFor={suitableFor}
+            expandedInfo={expandedInfo} usage={usage} category={category}
+          /> : <V4CardDraft name={name} image={primaryImage} status={status}
+            price={price ? formatSellingPricePreview(price, category) : ""}
+            originalPrice={showOriginalPrice && originalPrice ? formatOriginalPricePreview(originalPrice) : undefined} />}
+      </V4PreviewWorkspace>
       </aside>
       <div className={styles.actions}>
         <Link href="/admin">返回管理</Link>

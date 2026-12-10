@@ -1,4 +1,6 @@
 "use client";
+import V4ProductCard, { renderV4CardPrice } from "./components/V4ProductCard";
+import V4ProductInfo from "./components/V4ProductInfo";
 
 
 // Jourdeness storefront build: V3.8.6 — 龍血玫瑰皂改為自由配選項，不再單獨顯示商品卡。
@@ -4443,9 +4445,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function renderLuxuryCardPrice(value: string) {
-    const match = value.match(/^(.*?)(\$\s*[\d,]+(?:\.\d+)?)(.*)$/);
-    if (!match) return value;
-    return <>{match[1] && <span className={luxuryProduct.priceLabel}>{match[1]}</span>}<span className={luxuryProduct.priceAmount}>{match[2]}</span>{match[3] && <span className={luxuryProduct.priceLabel}>{match[3]}</span>}</>;
+    return renderV4CardPrice(value);
   }
 
   function ProductCard({
@@ -4583,43 +4583,15 @@ const sevenSequenceGuideV377 = [
           </span>
         )}
 
-        <ProductVisual product={product} variant={featured ? "featured" : "normal"} />
-
-        <div className={featured ? "featured-info product-info" : "product-info"}>
-          <div className="product-card-title-zone-v365">
-            {(comingSoon || soldOut || (inquiry && !unavailable)) && (
-              <div className="compact-card-status-v350">
-                {comingSoon && <span>新品預告</span>}
-                {soldOut && <span>補貨中</span>}
-                {inquiry && !unavailable && <span>價格洽詢</span>}
-              </div>
-            )}
-
-            {isSevenSequenceOilV354(product) && (
-              <span className="seven-sequence-badge-v354">七序精油</span>
-            )}
-
-            <div className="product-card-title-slot-v364">
-              <h3>{product.name}</h3>
-            </div>
-          </div>
-
-          <div className="price-block commerce-price-block shelf-price-block-v271 compact-price-block-v350">
-            {hasKnownOriginalPrice(product) && (
-              <p className="original-price">{displayOriginalPrice(product)}</p>
-            )}
-
-            <p className={`price ${inquiry ? "inquiry" : ""}`}>
-              {renderLuxuryCardPrice(displayPrice(product))}
-            </p>
-          </div>
-
-
-          <div className="product-card-actions-v358">
-            <button
-              type="button"
-              className="add-cart-button compact-add-cart-v350 cart-card-button-v358"
-              onClick={(event) => {
+        <V4ProductCard
+          name={product.name}
+          visual={<ProductVisual product={product} variant={featured ? "featured" : "normal"} />}
+          featured={featured}
+          price={displayPrice(product)}
+          originalPrice={hasKnownOriginalPrice(product) ? displayOriginalPrice(product) : undefined}
+          comingSoon={comingSoon} soldOut={soldOut} unavailable={unavailable} inquiry={inquiry}
+          sevenSequence={isSevenSequenceOilV354(product)}
+          onAdd={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
 
@@ -4637,31 +4609,7 @@ const sevenSequenceGuideV377 = [
 
                 addToCart(product);
               }}
-              disabled={unavailable}
-              aria-label={
-                unavailable
-                  ? `${product.name}目前無法加入購物車`
-                  : `將 ${product.name} 加入購物車`
-              }
-            >
-              {!unavailable && (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M3 4h2l1.8 10.1a2 2 0 0 0 2 1.7h7.7a2 2 0 0 0 1.9-1.4L21 7H7" />
-                  <circle cx="10" cy="20" r="1.4" />
-                  <circle cx="18" cy="20" r="1.4" />
-                </svg>
-              )}
-              <span>
-                {comingSoon
-                  ? "新品預告"
-                  : soldOut
-                    ? "補貨中"
-                    : "加入"}
-              </span>
-            </button>
-          </div>
-        </div>
-      </article>
+        /></article>
     );
   }
 
@@ -7415,7 +7363,32 @@ const sevenSequenceGuideV377 = [
               background: #fff;
               color: #665451;
             }
-          `}</style>
+
+
+/* V4-G4.3: responsive storefront width alignment */
+.site-shell .top-header,
+.site-shell .dragon-hero-v330.dragon-hero-v340,
+.site-shell .seasonal-feature-v340.seasonal-feature-v358 {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  left: auto !important;
+  right: auto !important;
+  margin-inline: auto !important;
+}
+
+.site-shell .seasonal-feature-v358 .seasonal-hero-static-v358 {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  left: auto !important;
+  right: auto !important;
+  margin-inline: 0 !important;
+}
+
+`}</style>
 
           {managedProductId !== null &&
             typeof document !== "undefined" &&
@@ -9723,91 +9696,20 @@ const sevenSequenceGuideV377 = [
                 </div>
               </section>
 
-              <section className="detail-info-block product-summary-card commerce-summary-v21">
-                <h3>商品資訊</h3>
-
-                <div className="product-info-lines product-info-lines-v316">
-                  <div className="product-info-row-v316 product-spec-row-v316">
-                    <span className="product-info-label-v316">規格／組合內容</span>
-                    <p>{getSpecText(selectedDetailProduct)}</p>
-                  </div>
-
-                  {getExpiryNote(selectedDetailProduct) && (
-                    <div className="product-info-row-v316 product-expiry-row-v316">
-                      <span className="product-info-label-v316">
-                        {isExpiringDeal(selectedDetailProduct) ? "即期／效期" : "效期"}
-                      </span>
-                      <p>
-                        <strong>{getExpiryDisplayParts(selectedDetailProduct).primary}</strong>
-                        {getExpiryDisplayParts(selectedDetailProduct).secondary && (
-                          <small>{getExpiryDisplayParts(selectedDetailProduct).secondary}</small>
-                        )}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {getIntroText(selectedDetailProduct) && (
-                  <p className="product-intro-text">{getIntroText(selectedDetailProduct)}</p>
-                )}
-              </section>
-
-              <section className="detail-service-grid-v21" aria-label="購買服務提醒">
-                <div>
-                  <strong>滿額免運</strong>
-                  <span>滿 NT$3,000 享免運</span>
-                </div>
-                <div>
-                  <strong>宅配出貨</strong>
-                  <span>目前僅提供宅配</span>
-                </div>
-                <div>
-                  <strong>LINE 確認</strong>
-                  <span>庫存效期確認</span>
-                </div>
-              </section>
-
-              <section className="detail-info-block">
-                <h3>商品特色</h3>
-                {getDetailBullets(selectedDetailProduct).map((bullet) => (
-                  <p key={bullet}>・{bullet}</p>
-                ))}
-              </section>
-
-              {getExpandedInfo(selectedDetailProduct).length ? (
-                <details className="detail-more-v377">
-                  <summary>
-                    <span>了解更多</span>
-                    <small>展開完整產品資訊</small>
-                  </summary>
-                  <div className="detail-more-content-v377">
-                    {getExpandedInfo(selectedDetailProduct).map((item) => (
-                      <section key={`${selectedDetailProduct.id}-${item.title}`}>
-                        <h4>{item.title}</h4>
-                        <p>{item.content}</p>
-                      </section>
-                    ))}
-                  </div>
-                </details>
-              ) : null}
-
-              <section className="detail-info-block">
-                <h3>適合需求</h3>
-                <div className="detail-suitable-tags">
-                  {getSuitableItems(selectedDetailProduct).map((item) => (
-                    <span key={`suitable-${selectedDetailProduct.id}-${item}`}>{item}</span>
-                  ))}
-                </div>
-              </section>
-
-              {getUsageText(selectedDetailProduct) && (
-                <section className="detail-info-block">
-                  <h3>{selectedDetailProduct.category === "保健食品" ? "食用方式" : "使用方式"}</h3>
-                  <p>{getUsageText(selectedDetailProduct)}</p>
-                </section>
-              )}
-
-
+              <V4ProductInfo
+                id={selectedDetailProduct.id}
+                spec={getSpecText(selectedDetailProduct)}
+                expiry={getExpiryNote(selectedDetailProduct) || ""}
+                expiring={Boolean(isExpiringDeal(selectedDetailProduct))}
+                expiryPrimary={getExpiryDisplayParts(selectedDetailProduct).primary ?? ""}
+                expirySecondary={getExpiryDisplayParts(selectedDetailProduct).secondary ?? ""}
+                intro={getIntroText(selectedDetailProduct) || ""}
+                features={getDetailBullets(selectedDetailProduct)}
+                expandedInfo={getExpandedInfo(selectedDetailProduct)}
+                suitableFor={getSuitableItems(selectedDetailProduct)}
+                usage={getUsageText(selectedDetailProduct) || ""}
+                category={selectedDetailProduct.category}
+              />
               <section className="detail-info-block">
                 <div className="related-heading related-heading-v22">
                   <h3>你可能也會喜歡</h3>

@@ -157,7 +157,7 @@ const styles: Record<
     border: 0,
     borderRadius: 999,
     padding: "9px 13px",
-    background: "#8c2940",
+    background: "var(--luxury-primary, #4B3026)",
     color: "#fff",
     cursor: "pointer",
     fontWeight: 900,

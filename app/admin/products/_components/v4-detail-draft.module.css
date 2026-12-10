@@ -1,0 +1,35 @@
+.preview { width:min(100%,390px); margin-inline:auto; overflow:hidden; box-sizing:border-box; border:1px solid var(--luxury-border); border-radius:16px; text-align:left; overflow-wrap:anywhere; position:relative; height:auto; max-height:none; transform:none; }
+.preview * { box-sizing:border-box; min-width:0; }
+.header { padding:12px; text-align:center; border-bottom:1px solid var(--luxury-border); font-size:13px; font-weight:600; }
+.image { aspect-ratio:750 / 795; width:100%; display:grid; place-items:center; background:white; overflow:hidden; }
+.image img { display:block; width:100%; height:100%; object-fit:contain; }
+.galleryControls { display:flex; align-items:center; justify-content:center; gap:12px; padding:8px; }
+.galleryControls button { padding:5px 12px; border:1px solid var(--luxury-border); background:white; border-radius:6px; }
+.preview :global(.detail-content) { display:grid; gap:0; }
+.preview :global(.detail-content) h1,.preview :global(.detail-content) h3,.preview :global(.detail-content) h4,.preview :global(.detail-content) p { margin:0; }
+.preview :global(.detail-price-hero-v273) { display:grid; }
+.preview :global(.detail-price-hero-v273) > div { display:grid; gap:8px; }
+.preview :global(.detail-price-actions-v273) button { width:100%; }
+.preview :global(.detail-info-block) { display:grid; gap:10px; }
+.preview :global(.product-info-row-v316) { display:grid; gap:4px; padding:8px 0; }
+.preview :global(.product-info-row-v316) span { font-size:12px; color:var(--luxury-muted); }
+.preview :global(.product-info-row-v316) small { display:block; }
+.preview :global(.detail-service-grid-v21) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:12px; }
+.preview :global(.detail-service-grid-v21) > div { display:grid; gap:5px; padding:8px 4px; text-align:center; font-size:11px; }
+.preview :global(.detail-more-v377) { padding:12px; }
+.preview :global(.detail-more-v377) summary { cursor:pointer; }
+.preview :global(.detail-more-v377) summary small { display:block; font-size:11px; }
+.preview :global(.detail-more-content-v377) section { padding:8px 0; }
+.preview :global(.detail-suitable-tags) { display:flex; flex-wrap:wrap; gap:6px; }
+.preview :global(.detail-suitable-tags) span { border:1px solid var(--luxury-border); border-radius:6px; padding:4px 8px; font-size:12px; }
+.preview :global(.detail-info-block) p { white-space:pre-wrap; }
+
+/* V4-G4: full-width detail draft */
+.preview.preview {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+}

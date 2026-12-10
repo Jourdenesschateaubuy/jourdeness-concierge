@@ -549,3 +549,43 @@
 .form input, .form select, .form textarea { box-sizing: border-box; min-width: 0; }
 .form .activeTab, .actions button { background: #4B3026; color: #fff; }
 @media (max-width: 900px) { .form.form { grid-template-columns: minmax(0, 1fr); } .workspacePreview { grid-column: 1; grid-row: auto; position: static; } }
+
+
+/* V4-G4: customer viewport alignment */
+.form.form {
+  width: min(100%, 1360px);
+  grid-template-columns: minmax(0, 1fr) 424px;
+}
+
+.workspacePreview.workspacePreview {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+}
+
+@media (max-width: 1050px) {
+  .form.form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspacePreview.workspacePreview {
+    grid-column: 1;
+    grid-row: auto;
+    position: static;
+    max-height: none;
+  }
+}
+
+/* V4-G4.6: shared preview workspace */
+.form.form { grid-template-columns: minmax(0, 1fr) minmax(424px, 552px); gap: 16px; }
+.workspacePreview.workspacePreview { overflow: auto; background: var(--luxury-surface); border-color: var(--luxury-border); }
+.form .activeTab, .actions button { background: var(--luxury-primary); color: white; }
+@media (max-width: 1150px) {
+  .form.form { grid-template-columns: minmax(0, 1fr) minmax(360px, 42%); }
+}
+@media (max-width: 1050px) {
+  .form.form { grid-template-columns: minmax(0, 1fr); }
+  .workspacePreview.workspacePreview { grid-column: 1; grid-row: auto; position: static; max-height: none; }
+}

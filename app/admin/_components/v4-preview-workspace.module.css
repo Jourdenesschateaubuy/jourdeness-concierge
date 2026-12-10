@@ -1,0 +1,8 @@
+.workspace { min-width: 0; font-family: var(--luxury-font); }
+.toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 4px 12px; color: var(--luxury-muted); font-size: 12px; }
+.controls { display: flex; flex-wrap: wrap; gap: 4px; }
+.controls button { min-height: 32px; padding: 5px 9px; border: 1px solid var(--luxury-border); border-radius: 6px; background: var(--luxury-bg); color: var(--luxury-primary); font-size: 12px; font-weight: 600; cursor: pointer; }
+.controls button[aria-pressed="true"] { background: var(--luxury-primary); color: white; border-color: var(--luxury-primary); }
+.controls button:focus-visible { outline: 2px solid var(--luxury-gold-dark); outline-offset: 2px; }
+.stage { overflow: auto; min-width: 0; }
+.viewport { box-sizing: border-box; max-width: none; margin-inline: auto; background: var(--luxury-bg); container-type: inline-size; }

@@ -1,4 +1,6 @@
 "use client";
+import V4PreviewWorkspace from "../../_components/V4PreviewWorkspace";
+import V4CardDraft, { formatDraftMoney } from "./V4CardDraft";
 
 import {  useState } from "react";
 import Link from "next/link";
@@ -10,6 +12,7 @@ import type {
 import type { DatabaseProduct } from "../../../../lib/product-repository";
 
 import ProductImageUploader from "./ProductImageUploader";
+import V4DetailDraft from "./V4DetailDraft";
 import ProductCatalogFields from "./ProductCatalogFields";
 import styles from "./product-form.module.css";
 
@@ -48,6 +51,11 @@ export default function ProductForm({
   initialCategoryIds,
 }: ProductFormProps) {
   const [tab, setTab] = useState<Tab>("card");
+  const [detailDraft, setDetailDraft] = useState({
+    spec: product?.spec ?? "", expiryNote: product?.expiryNote ?? "",
+    description: product?.description ?? "", intro: product?.intro ?? "",
+    usage: product?.usage ?? "", priceNote: product?.promotionText ?? product?.priceNote ?? "",
+  });
   const [draftImage, setDraftImage] = useState(product?.image ?? "");
   const [draftName, setDraftName] = useState(product?.name ?? "");
   const [draftPrice, setDraftPrice] = useState(String(product?.salePriceAmount ?? normalizeSellingPriceInput(product?.price ?? "")));
@@ -68,7 +76,13 @@ export default function ProductForm({
 
 
   return (
-    <form action={action} className={styles.form}>
+    <form action={action} className={styles.form} onChange={(event) => {
+      const target = event.target;
+      if ((target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
+          Object.prototype.hasOwnProperty.call(detailDraft, target.name)) {
+        setDetailDraft(previous => ({ ...previous, [target.name]: target.value }));
+      }
+    }}>
 
       {product ? (
         <input type="hidden" name="id" value={product.id} />
@@ -382,14 +396,18 @@ export default function ProductForm({
       </div>
 
       <aside className={styles.workspacePreview}>
-        <p>商品卡草稿預覽（非完整商城）</p>
-        <div className={styles.draftCard}>
-          {draftImage ? <img src={draftImage} alt={draftName || "商品圖片"} /> : <div className={styles.draftPlaceholder}>尚未設定商品圖片</div>}
-          <strong>{draftName || "商品名稱"}</strong>
-          {showOriginalPrice && originalPrice && <del>原價 $ {originalPrice}</del>}
-          <b>{draftPrice ? `NT$ ${draftPrice}` : "尚未設定售價"}</b>
-          <button type="button" disabled>{status === "active" ? "加入" : status === "sold_out" ? "售罄" : status === "coming_soon" ? "新品預告" : "下架"}</button>
-        </div>
+        <V4PreviewWorkspace>
+        {tab === "detail" ? <V4DetailDraft
+          id="new" name={draftName} image={draftImage} status={status}
+          originalPrice={showOriginalPrice ? originalPrice : ""} price={draftPrice} priceNote={detailDraft.priceNote}
+          spec={detailDraft.spec} expiry={detailDraft.expiryNote} expiring={false}
+          expiryPrimary={detailDraft.expiryNote} intro={detailDraft.intro || detailDraft.description}
+          features={product?.features ?? []} suitableFor={product?.suitableFor ?? []}
+          expandedInfo={product?.expandedInfo ?? []} usage={detailDraft.usage} category={product?.category ?? ""}
+        /> : <V4CardDraft name={draftName} image={draftImage} status={status}
+          price={formatDraftMoney(draftPrice)}
+          originalPrice={showOriginalPrice && originalPrice ? `原價 ${formatDraftMoney(originalPrice)}` : undefined} />}
+      </V4PreviewWorkspace>
       </aside>
       <div className={styles.actions}>
         <Link href="/admin/products">取消</Link>

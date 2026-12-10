@@ -506,3 +506,63 @@
 .phoneFrame { box-sizing: border-box; width: min(100%, 440px); }
 .storefrontFrame { min-width: 0; max-width: 100%; }
 @media (max-width: 1200px) { .phoneFrame { width: min(100%, 390px); } }
+
+
+/* V4-G4: standard mobile iframe */
+.studioBody {
+  grid-template-columns: minmax(0, 1fr) minmax(462px, 42%);
+}
+
+.phoneFrame.phoneFrame {
+  box-sizing: border-box;
+  width: 422px;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.storefrontFrame {
+  width: 100%;
+  max-width: 100%;
+}
+
+
+/* V4-G4.4: selectable mobile viewport */
+.viewportControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.viewportControls button {
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid #E5D9C7;
+  border-radius: 6px;
+  background: #FFFCF7;
+  color: #4B3026;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.viewportControls button.viewportActive {
+  background: #4B3026;
+  border-color: #4B3026;
+  color: #FFFFFF;
+}
+
+.phoneStage {
+  display: block;
+  overflow: auto;
+}
+
+.phoneFrame.phoneFrame {
+  box-sizing: border-box;
+  margin-inline: auto;
+  flex-shrink: 0;
+}
+
+.phonePreviewTop {
+  flex-wrap: wrap;
+}
