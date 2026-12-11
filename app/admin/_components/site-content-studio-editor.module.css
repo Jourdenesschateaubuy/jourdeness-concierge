@@ -441,3 +441,186 @@
     width: min(100%, 260px);
   }
 }
+
+/* G6.5 luxury studio */
+
+.form {
+    gap: 16px;
+    color: var(--luxury-primary);
+}
+
+.topLine {
+    border-color: var(--luxury-border);
+}
+
+.topLine span,
+.kicker {
+    color: var(--luxury-gold-dark);
+    font-size: 11px;
+}
+
+.topLine h2 {
+    color: var(--luxury-primary);
+    font-weight: 700;
+}
+
+.topLine small {
+    color: var(--luxury-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.section,
+.stateCard,
+.listItem {
+    border-color: var(--luxury-border);
+    border-radius: var(--luxury-radius);
+    background: var(--luxury-white);
+    box-shadow: var(--luxury-card-shadow);
+}
+
+.sectionHeading {
+    border-color: var(--luxury-border);
+}
+
+.sectionHeading h3 {
+    color: var(--luxury-primary);
+    font-size: 15px;
+}
+
+.sectionHeading p {
+    color: var(--luxury-muted);
+    font-size: 12px;
+}
+
+.field > span,
+.toggleRow span {
+    color: var(--luxury-primary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.field input,
+.field select,
+.field textarea {
+    box-sizing: border-box;
+    min-width: 0;
+    border-color: var(--luxury-border);
+    border-radius: var(--luxury-radius-small);
+    background: var(--luxury-bg);
+    color: var(--luxury-primary);
+    font-size: 14px;
+}
+
+.field input,
+.field select {
+    min-height: 44px;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+    border-color: var(--luxury-gold-dark);
+    box-shadow: 0 0 0 3px rgba(182,154,103,.14);
+}
+
+.twoColumns {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+}
+
+.imagePreview {
+    border-color: var(--luxury-border);
+    border-radius: var(--luxury-radius);
+    background: var(--luxury-surface);
+}
+
+.imagePreview.heroPrimary {
+    aspect-ratio: var(--luxury-hero-ratio);
+}
+
+.imagePreview.heroSecondary {
+    aspect-ratio: auto;
+    min-height: 100px;
+    align-self: start;
+}
+
+.heroSecondary img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+.metaBox,
+.noteBox,
+.metaGrid div {
+    background: var(--luxury-surface);
+    color: var(--luxury-muted);
+    font-size: 12px;
+}
+
+.metaGrid span {
+    color: var(--luxury-muted);
+    font-size: 11px;
+}
+
+.metaGrid strong {
+    color: var(--luxury-primary);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.primaryButton {
+    min-height: var(--luxury-button-height);
+    border-radius: var(--luxury-radius-small);
+    background: var(--luxury-primary);
+    color: var(--luxury-white);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.primaryButton:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.secondaryButton,
+.iconButton {
+    border-color: var(--luxury-border);
+    color: var(--luxury-primary);
+}
+
+.toggleRow {
+    border-color: var(--luxury-border);
+}
+
+.toggleRow input {
+    accent-color: var(--luxury-primary);
+}
+
+.stickyActions {
+    border-color: var(--luxury-border);
+    background: rgba(255,252,247,.97);
+}
+
+.stickyActions span {
+    color: var(--luxury-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.syncBadge {
+    background: var(--luxury-surface);
+    color: var(--luxury-primary) !important;
+}
+
+.unsavedBadge {
+    background: #fff0d8;
+    color: #965900 !important;
+}
+
+@media (max-width: 1120px) {
+    .twoColumns {
+        grid-template-columns: minmax(0,1fr);
+    }
+}

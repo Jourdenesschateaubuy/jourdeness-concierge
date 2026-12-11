@@ -10,19 +10,19 @@ const siteDescription =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "佐登妮絲城堡嚴選",
+  title: "佐登妮絲城堡",
   description: siteDescription,
   openGraph: {
-    title: "佐登妮絲城堡嚴選",
+    title: "佐登妮絲城堡",
     description: siteDescription,
     url: siteUrl,
-    siteName: "佐登妮絲城堡嚴選",
+    siteName: "佐登妮絲城堡",
     locale: "zh_TW",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "佐登妮絲城堡嚴選",
+    title: "佐登妮絲城堡",
     description: siteDescription,
   },
 };

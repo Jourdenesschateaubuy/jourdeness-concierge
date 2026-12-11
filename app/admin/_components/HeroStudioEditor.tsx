@@ -273,7 +273,7 @@ export default function HeroStudioEditor({
         </div>
 
         <div className={styles.imageArea}>
-          <div className={`${styles.imagePreview} ${styles.portrait}`}>
+          <div className={`${styles.imagePreview} ${slot === "primary" ? styles.heroPrimary : styles.heroSecondary}`}>
             {draft.image ? <img src={draft.image} alt={draft.alt} /> : <span>尚未設定圖片</span>}
           </div>
 

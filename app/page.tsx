@@ -1,4 +1,5 @@
 "use client";
+import luxuryHome from "./styles/luxury-home.module.css";
 import { splitBundlePriceRows } from "./components/v4-bundle-price";
 import V4BundleDetail from "./components/V4BundleDetail";
 import V4BundleCard, { V4BundleImage } from "./components/V4BundleCard";
@@ -3451,9 +3452,6 @@ const sevenSequenceGuideV377 = [
             }}
           >
             <picture>
-              {section.desktopImage && (
-                <source media="(min-width: 760px)" srcSet={section.desktopImage} />
-              )}
               <img src={section.image} alt={section.alt || section.title} />
             </picture>
             {(section.title || section.subtitle || section.buttonLabel) && (
@@ -7140,7 +7138,7 @@ const sevenSequenceGuideV377 = [
   }
 
   return (
-    <main className="site-shell" data-build="jourdeness-v3.8.6-rose-soap-combo-only">
+    <main className={`site-shell ${luxuryHome.shell}`} data-build="jourdeness-v3.8.6-rose-soap-combo-only">
       {isAdminMode && (
         <>
           <style>{`
@@ -8785,13 +8783,6 @@ const sevenSequenceGuideV377 = [
           }}
         >
           <picture className="dragon-hero-picture-v330 dragon-hero-picture-v340">
-            <source
-              media="(min-width: 760px)"
-              srcSet={
-                siteStudioConfig.hero.desktopImage ||
-                siteStudioConfig.hero.image
-              }
-            />
             <img
               src={siteStudioConfig.hero.image}
               alt={siteStudioConfig.hero.alt}
@@ -8837,6 +8828,9 @@ const sevenSequenceGuideV377 = [
               )
             }
           >
+            {getStudioSection("ranking").eyebrow && (
+              <span>{getStudioSection("ranking").eyebrow}</span>
+            )}
             <h2>{getStudioSection("ranking").title}</h2>
             {getStudioSection("ranking").subtitle && (
               <p>{getStudioSection("ranking").subtitle}</p>
@@ -8904,13 +8898,6 @@ const sevenSequenceGuideV377 = [
             }}
           >
             <picture className="seasonal-hero-picture-v340">
-              <source
-                media="(min-width: 760px)"
-                srcSet={
-                  siteStudioConfig.secondaryHero.desktopImage ||
-                  siteStudioConfig.secondaryHero.image
-                }
-              />
               <img
                 src={siteStudioConfig.secondaryHero.image}
                 alt={siteStudioConfig.secondaryHero.alt}
