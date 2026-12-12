@@ -20,4 +20,3 @@ export function hasSpaPriceCopy(value: unknown): boolean {
 export function spaPublicText(value: string | null | undefined): string | undefined {
   return typeof value === "string" && !hasSpaPriceCopy(value) ? value : undefined;
 }
-
