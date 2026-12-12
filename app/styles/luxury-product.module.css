@@ -379,3 +379,50 @@
 .bundleDraftNeighbor > div { aspect-ratio:var(--luxury-product-ratio); background:var(--luxury-surface); margin-bottom:8px; }
 .promo :global(.monthly-offer-image-v381) { display:grid; place-items:center; }
 .promo :global(.monthly-offer-image-v381) > span { font-size:12px; color:var(--luxury-muted); text-align:center; }
+
+/* UX-02: full-bleed card media */
+.card:global(.commerce-product-card.compact-commerce-card-v350),
+.promo:global(.monthly-offer-card-v380) {
+  padding: 0 !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) > :global(.product-image),
+.card:global(.commerce-product-card.compact-commerce-card-v350) > :global(.featured-image),
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-image-v381) {
+  position: relative !important;
+  box-sizing: border-box !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 750 / 795 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  box-shadow: none !important;
+}
+.card:global(.commerce-product-card.compact-commerce-card-v350) > :global(.product-image) > img,
+.card:global(.commerce-product-card.compact-commerce-card-v350) > :global(.featured-image) > img,
+.promo:global(.monthly-offer-card-v380) :global(.monthly-offer-image-v381) > img {
+  position: absolute !important;
+  inset: 0 !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  transform: none !important;
+  filter: none !important;
+}

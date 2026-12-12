@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isProductSalesMode } from "../../../../../lib/product-sales-mode";
 
 import { hasValidAdminSession } from "../../../../../lib/admin-auth";
 import {
@@ -248,8 +249,20 @@ export async function PATCH(
     );
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "商品資料格式不正確" }, { status: 400 });
+  }
+  if ("salesMode" in body && !isProductSalesMode(body.salesMode)) {
+    return NextResponse.json({ error: "商品銷售模式不正確" }, { status: 400 });
+  }
+  // G7.3 temporary activation gate.
+  if (body.salesMode === "display_only" && existingProduct.salesMode !== "display_only") {
+    return NextResponse.json({ error: "僅展示模式尚未開放儲存，請待 G7 權限防護完成。" }, { status: 409 });
+  }
+  const effectiveMode = isProductSalesMode(body.salesMode) ? body.salesMode : existingProduct.salesMode;
   const nextProduct = {
     ...existingProduct,
+    salesMode: isProductSalesMode(body.salesMode) ? body.salesMode : undefined,
   } as Record<string, unknown>;
 
   for (const field of editableStringFields) {
@@ -327,7 +340,7 @@ export async function PATCH(
     const value = body[field];
 
     if (value === null || value === "") {
-      nextProduct[field] = undefined;
+      nextProduct[field] = null;
       continue;
     }
 
@@ -384,6 +397,30 @@ export async function PATCH(
       expandedInfo;
   }
 
+  // G7.6F-4B-3: validate explicitly edited prices.
+  if ("price" in body && String(body.price ?? "").trim() &&
+      !extractPrimaryMoneyAmount(String(body.price)) &&
+      (nextProduct.status === "active" || effectiveMode === "display_only")) {
+    return NextResponse.json({ error: "售價必須為有效正整數金額。" }, { status: 400 });
+  }
+
+  if ("originalPrice" in body && String(body.originalPrice ?? "").trim() &&
+      !extractPrimaryMoneyAmount(String(body.originalPrice))) {
+    return NextResponse.json({ error: "原價必須為有效正整數金額。" }, { status: 400 });
+  }
+
+  if ("salePriceAmount" in body && "price" in body &&
+      normalizeMoneyAmount(nextProduct.salePriceAmount) !==
+        extractPrimaryMoneyAmount(String(body.price ?? ""))) {
+    return NextResponse.json({ error: "售價文字與金額不一致。" }, { status: 400 });
+  }
+
+  if ("originalPriceAmount" in body && "originalPrice" in body &&
+      normalizeMoneyAmount(nextProduct.originalPriceAmount) !==
+        extractPrimaryMoneyAmount(String(body.originalPrice ?? ""))) {
+    return NextResponse.json({ error: "原價文字與金額不一致。" }, { status: 400 });
+  }
+
   const salePriceAmount =
     normalizeMoneyAmount(
       nextProduct.salePriceAmount
@@ -400,10 +437,22 @@ export async function PATCH(
       );
   }
 
+  if (effectiveMode === "retail" &&
+      nextProduct.status === "active" && !salePriceAmount) {
+    return NextResponse.json({ error: "上架商品必須設定有效售價。" }, { status: 400 });
+  }
+
+  if (!salePriceAmount) {
+    nextProduct.salePriceAmount = null;
+    if ("salePriceAmount" in body || effectiveMode === "display_only") {
+      nextProduct.price = "";
+    }
+  }
+
   const originalPriceAmount = normalizeMoneyAmount(
     nextProduct.originalPriceAmount
   );
-  nextProduct.originalPriceAmount = originalPriceAmount;
+  nextProduct.originalPriceAmount = originalPriceAmount ?? null;
   nextProduct.originalPrice = formatOriginalPriceText(originalPriceAmount);
   nextProduct.promotionText = String(
     nextProduct.promotionText ?? nextProduct.priceNote ?? ""
@@ -424,7 +473,9 @@ export async function PATCH(
   }
 
   if (
-    !String(nextProduct.price ?? "").trim()
+    (effectiveMode === "retail" && !String(nextProduct.price ?? "").trim()) ||
+    (effectiveMode === "retail" && existingProduct.salesMode === "display_only" && !salePriceAmount) ||
+    (effectiveMode === "display_only" && Boolean(String(nextProduct.price ?? "").trim()) && !salePriceAmount)
   ) {
     return NextResponse.json(
       {

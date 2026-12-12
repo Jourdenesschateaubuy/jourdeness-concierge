@@ -117,7 +117,7 @@ export async function getCatalogSeries(options?: {
         includeCounts
           ? `(SELECT COUNT(*) FROM products p
               WHERE p.series = s.name
-                AND COALESCE(NULLIF(p.storefront_category, ''), p.category) = c.name)::int AS product_count`
+                AND p.storefront_category = c.name)::int AS product_count`
           : `0::int AS product_count`
       }
     FROM catalog_series s
@@ -239,43 +239,34 @@ export async function updateCatalogCategorySortOrders(
 }
 
 export async function deleteCatalogCategory(id: number) {
-  if (!Number.isInteger(id) || id <= 0) throw new Error("分類 ID 無效");
-
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("分類 ID 無效");
   return withDbClient(async (client) => {
     await client.query("BEGIN");
     try {
-      const category = await client.query<{ name: string }>(
-        `SELECT name FROM catalog_categories WHERE id = $1 FOR UPDATE`,
-        [id]
-      );
-      const name = category.rows[0]?.name;
-      if (!name) throw new Error("找不到這筆分類");
-
-      const seriesCount = await client.query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM catalog_series WHERE category_id = $1`,
-        [id]
-      );
-      const productCount = await client.query<{ count: string }>(
-        `SELECT COUNT(DISTINCT product_id)::text AS count
-         FROM product_catalog_categories
-         WHERE category_id = $1`,
-        [id]
-      );
-
-      if (Number(seriesCount.rows[0]?.count ?? 0) > 0) {
-        throw new Error("此分類仍有細項，請先移除或刪除細項");
+      // Serialize catalog deletion with product membership writes.
+      await client.query(`SELECT id FROM products ORDER BY id FOR UPDATE`);
+      const cats = await client.query<{id:number|string; name:string; is_active:boolean}>(`SELECT id,name,is_active FROM catalog_categories ORDER BY id FOR UPDATE`);
+      const target = cats.rows.find(c=>Number(c.id)===id);
+      if (!target) throw new Error("找不到這筆分類");
+      const affected = await client.query<{id:number; storefront_category:string|null; series:string}>(`SELECT p.id,p.storefront_category,p.series FROM products p WHERE p.storefront_category=$2 OR (p.storefront_category IS NULL AND p.category=$2) OR EXISTS (SELECT 1 FROM product_catalog_categories l WHERE l.product_id=p.id AND l.category_id=$1)`,[id,target.name]);
+      await client.query(`DELETE FROM product_catalog_categories WHERE category_id=$1`,[id]);
+      for (const product of affected.rows) {
+        const links = await client.query<{category_id:number|string}>(`SELECT category_id FROM product_catalog_categories WHERE product_id=$1`,[product.id]);
+        const remaining = cats.rows.filter(c=>Number(c.id)!==id && links.rows.some(l=>Number(l.category_id)===Number(c.id)));
+        const next = remaining.find(c=>c.name===product.storefront_category) ?? remaining.find(c=>c.is_active) ?? remaining[0];
+        if (!next || next.name!==product.storefront_category) {
+          const valid = next && product.series ? await client.query(`SELECT id FROM catalog_series WHERE category_id=$1 AND name=$2`,[next.id,product.series]) : null;
+          await client.query(`UPDATE products SET storefront_category=$2,series=$3,updated_at=NOW() WHERE id=$1`,[product.id,next?.name ?? "",valid?.rows.length ? product.series : ""]);
+        }
       }
-      if (Number(productCount.rows[0]?.count ?? 0) > 0) {
-        throw new Error("此分類仍有商品，請先將商品移到其他分類");
-      }
-
-      await client.query(`DELETE FROM catalog_categories WHERE id = $1`, [id]);
+      // Bundle offers have independent text classification. Refuse deletion rather than silently move them.
+      const bundles = await client.query(`SELECT id FROM bundle_offers WHERE storefront_category=$1 LIMIT 1`,[target.name]);
+      if (bundles.rows.length) throw new Error("此分類仍有組合優惠，請先調整組合優惠的分類；商品不需刪除。");
+      await client.query(`DELETE FROM catalog_series WHERE category_id=$1`,[id]);
+      await client.query(`DELETE FROM catalog_categories WHERE id=$1`,[id]);
       await client.query("COMMIT");
       return true;
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    }
+    } catch (error) { await client.query("ROLLBACK"); throw error; }
   });
 }
 
@@ -361,7 +352,7 @@ export async function updateCatalogSeriesName(id: number, name: string) {
         `UPDATE products
          SET series = $3, updated_at = NOW()
          WHERE series = $2
-           AND COALESCE(NULLIF(storefront_category, ''), category) = $1`,
+           AND storefront_category = $1`,
         [row.category_name, row.name, cleanName]
       );
 
@@ -440,17 +431,9 @@ export async function deleteCatalogSeries(id: number) {
       const row = series.rows[0];
       if (!row) throw new Error("找不到這筆細項");
 
-      const productCount = await client.query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count
-         FROM products
-         WHERE series = $1
-           AND COALESCE(NULLIF(storefront_category, ''), category) = $2`,
-        [row.name, row.category_name]
-      );
-
-      if (Number(productCount.rows[0]?.count ?? 0) > 0) {
-        throw new Error("此細項仍有商品，請先將商品移到其他細項");
-      }
+      const bundles = await client.query(`SELECT id FROM bundle_offers WHERE storefront_category=$1 AND series=$2 LIMIT 1`,[row.category_name,row.name]);
+      if (bundles.rows.length) throw new Error("此細項仍有組合優惠，請先調整組合優惠的細項。");
+      await client.query(`UPDATE products SET series='',updated_at=NOW() WHERE series=$1 AND storefront_category=$2`,[row.name,row.category_name]);
 
       await client.query(`DELETE FROM catalog_series WHERE id = $1`, [id]);
       await client.query("COMMIT");
@@ -618,9 +601,7 @@ export async function replaceProductCatalogCategories(
     throw new Error("商品 ID 無效");
   }
 
-  if (!cleanPrimary) {
-    throw new Error("主要分類不能空白");
-  }
+  // Empty primary is permitted; selected categories are validated below.
 
   return withDbClient(async (client) => {
     await client.query("BEGIN");
@@ -641,41 +622,12 @@ export async function replaceProductCatalogCategories(
         throw new Error("找不到這筆商品");
       }
 
-      const primaryResult =
-        await client.query<{
-          id: number | string;
-        }>(
-          `
-            SELECT id
-            FROM catalog_categories
-            WHERE name = $1
-            LIMIT 1
-          `,
-          [cleanPrimary]
-        );
-
-      const primaryCategoryId =
-        Number(primaryResult.rows[0]?.id);
-
-      if (
-        !Number.isInteger(primaryCategoryId) ||
-        primaryCategoryId <= 0
-      ) {
-        throw new Error(
-          `找不到主要分類：${cleanPrimary}`
-        );
-      }
-
-      const uniqueIds = Array.from(
-        new Set([
-          primaryCategoryId,
-          ...categoryIds.filter(
-            (id) =>
-              Number.isInteger(id) &&
-              id > 0
-          ),
-        ])
-      );
+      const categories = await client.query<{id:number|string;name:string;is_active:boolean}>(`SELECT id,name,is_active FROM catalog_categories ORDER BY sort_order,id FOR SHARE`);
+      const uniqueIds = Array.from(new Set(categoryIds.filter(id=>Number.isSafeInteger(id)&&id>0)));
+      const selected = categories.rows.filter(c=>uniqueIds.includes(Number(c.id)));
+      if (selected.length!==uniqueIds.length) throw new Error("分類不存在，請重新整理");
+      const primary = selected.find(c=>c.name===cleanPrimary) ?? selected.find(c=>c.is_active) ?? selected[0];
+      const primaryName = primary?.name ?? "";
 
       for (const categoryId of uniqueIds) {
         const categoryResult =
@@ -701,10 +653,11 @@ export async function replaceProductCatalogCategories(
           UPDATE products
           SET
             storefront_category = $2,
+            series = CASE WHEN EXISTS (SELECT 1 FROM catalog_series s JOIN catalog_categories c ON c.id=s.category_id WHERE c.name=$2 AND s.name=products.series) THEN series ELSE '' END,
             updated_at = NOW()
           WHERE id = $1
         `,
-        [productId, cleanPrimary]
+        [productId, primaryName]
       );
 
       await client.query(
@@ -737,5 +690,37 @@ export async function replaceProductCatalogCategories(
       await client.query("ROLLBACK");
       throw error;
     }
+  });
+}
+
+// UX-09B: edit membership without deleting product records.
+export async function changeCategoryProducts(categoryId: number, productIds: number[], operation: "add" | "remove") {
+  if (!Number.isSafeInteger(categoryId) || categoryId <= 0 || !Array.isArray(productIds) || !productIds.length || productIds.length > 500 || productIds.some(id => !Number.isSafeInteger(id) || id <= 0) || !["add", "remove"].includes(operation)) throw new Error("分類操作資料無效");
+  const ids = [...new Set(productIds)].sort((a,b)=>a-b);
+  return withDbClient(async client => {
+    await client.query("BEGIN");
+    try {
+      const locked = await client.query<{id:number; category:string; storefront_category:string|null; series:string}>(`SELECT id, category, storefront_category, series FROM products WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`, [ids]);
+      if (locked.rows.length !== ids.length) throw new Error("部分商品不存在，請重新整理");
+      const cats = await client.query<{id:string|number; name:string; is_active:boolean}>(`SELECT id,name,is_active FROM catalog_categories ORDER BY id FOR SHARE`);
+      const target = cats.rows.find(c=>Number(c.id)===categoryId);
+      if (!target || (operation === "add" && !target.is_active)) throw new Error("分類不存在或已停用");
+      for (const product of locked.rows) {
+        const links = await client.query<{category_id:string|number}>(`SELECT category_id FROM product_catalog_categories WHERE product_id=$1`,[product.id]);
+        const membership = new Set(links.rows.map(c=>Number(c.category_id)));
+        const primary = cats.rows.find(c=>c.name===product.storefront_category);
+        if (operation === "add") membership.add(categoryId); else membership.delete(categoryId);
+        const next = primary && membership.has(Number(primary.id)) ? primary : cats.rows.find(c=>membership.has(Number(c.id)) && c.is_active) ?? cats.rows.find(c=>membership.has(Number(c.id)));
+        if (!next) {
+          await client.query(`UPDATE products SET storefront_category='',series='',updated_at=NOW() WHERE id=$1`,[product.id]);
+        } else if (product.storefront_category!==next.name) {
+          const validSeries = product.series ? await client.query(`SELECT id FROM catalog_series WHERE category_id=$1 AND name=$2`,[next.id,product.series]) : null;
+          await client.query(`UPDATE products SET storefront_category=$2,series=$3,updated_at=NOW() WHERE id=$1`,[product.id,next.name,validSeries?.rows.length ? product.series : ""]);
+        }
+        if (operation === "remove") await client.query(`DELETE FROM product_catalog_categories WHERE product_id=$1 AND category_id=$2`,[product.id,categoryId]);
+        for (const id of membership) await client.query(`INSERT INTO product_catalog_categories(product_id,category_id) VALUES($1,$2) ON CONFLICT(product_id,category_id) DO NOTHING`,[product.id,id]);
+      }
+      await client.query("COMMIT");
+    } catch(error) { await client.query("ROLLBACK"); throw error; }
   });
 }

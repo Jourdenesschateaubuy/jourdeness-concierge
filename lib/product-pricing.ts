@@ -5,28 +5,33 @@ export type StructuredPriceInput = {
 };
 
 export function normalizeMoneyAmount(value: unknown) {
-  if (value === null || value === undefined || value === "") {
+  if (typeof value !== "number" && typeof value !== "string") {
     return undefined;
   }
 
-  const normalized = String(value).trim().replaceAll(",", "");
+  const text = String(value).trim();
 
-  if (!/^\d+$/.test(normalized)) {
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(text)) {
     return undefined;
   }
 
-  const amount = Number(normalized);
-  return Number.isSafeInteger(amount) && amount > 0 ? amount : undefined;
+  const amount = Number(text.replaceAll(",", ""));
+
+  return Number.isSafeInteger(amount) &&
+    amount > 0 &&
+    amount <= 2147483647
+      ? amount
+      : undefined;
 }
 
 export function extractPrimaryMoneyAmount(value: string | undefined | null) {
-  if (!value) return undefined;
+  if (typeof value !== "string") return undefined;
 
-  const amounts = [...value.matchAll(/(?:NT\$|\$)?\s*([\d,]+)/gi)]
-    .map((match) => normalizeMoneyAmount(match[1]))
-    .filter((amount): amount is number => amount !== undefined);
+  const match = value.trim().match(
+    /^(?:原價|產地價|售價|活動價)?\s*(?:NT\$|\$)?\s*(\d+|\d{1,3}(?:,\d{3})+)$/
+  );
 
-  return amounts.at(-1);
+  return match ? normalizeMoneyAmount(match[1]) : undefined;
 }
 
 export function formatMoneyAmount(amount: number) {

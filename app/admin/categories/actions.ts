@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hasValidAdminSession } from "../../../lib/admin-auth";
 import {
+  changeCategoryProducts,
   createCatalogCategory,
   createCatalogSeries,
   deleteCatalogCategory,
@@ -114,4 +115,11 @@ export async function saveSeriesOrderAction(
   await requireAdmin();
   await updateCatalogSeriesSortOrders(items);
   revalidateCatalogPaths();
+}
+
+export async function changeCategoryProductsAction(categoryId: number, productIds: number[], operation: "add" | "remove") {
+  await requireAdmin();
+  await changeCategoryProducts(categoryId, productIds, operation);
+  revalidateCatalogPaths();
+  for (const id of productIds) revalidatePath(`/admin/products/${id}/edit`);
 }

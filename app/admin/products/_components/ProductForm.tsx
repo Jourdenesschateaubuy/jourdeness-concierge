@@ -1,4 +1,7 @@
 "use client";
+import SalesModeField from "./SalesModeField";
+import SpaPublicCopyWarning from "./SpaPublicCopyWarning";
+import type { ProductSalesMode } from "../../../../lib/product-sales-mode";
 import V4PreviewWorkspace from "../../_components/V4PreviewWorkspace";
 import V4CardDraft, { formatDraftMoney } from "./V4CardDraft";
 
@@ -51,6 +54,7 @@ export default function ProductForm({
   initialCategoryIds,
 }: ProductFormProps) {
   const [tab, setTab] = useState<Tab>("card");
+  const [salesMode, setSalesMode] = useState<ProductSalesMode>(product?.salesMode ?? "retail");
   const [detailDraft, setDetailDraft] = useState({
     spec: product?.spec ?? "", expiryNote: product?.expiryNote ?? "",
     description: product?.description ?? "", intro: product?.intro ?? "",
@@ -153,6 +157,7 @@ export default function ProductForm({
               />
             </label>
 
+            <SalesModeField value={salesMode} onChange={setSalesMode} />
             <label className={styles.priceToggle}>
               <span>
                 <input
@@ -168,14 +173,14 @@ export default function ProductForm({
                     }
                   }}
                 />
-                顯示原價
+                {salesMode === "retail" ? "顯示原價" : "設定內部原價"}
               </span>
             </label>
 
             <div />
 
             <label>
-              <span>原價（NT$）</span>
+              <span>{salesMode === "retail" ? "原價（NT$）" : "內部原價（NT$）"}</span>
               <input
                 name="originalPrice"
                 value={showOriginalPrice ? originalPrice : ""}
@@ -194,10 +199,10 @@ export default function ProductForm({
 
             {(
               <label>
-                <span>售價（NT$）*</span>
+                <span>{salesMode === "retail" ? "售價（NT$）*" : "內部優惠價（NT$）"}</span>
                 <input
                   name="price"
-                  required
+                  required={salesMode === "retail"}
                   inputMode="numeric"
                   value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)}
                   placeholder="例如：2160"
@@ -395,16 +400,18 @@ export default function ProductForm({
         </div>
       </div>
 
+      <SpaPublicCopyWarning mode={salesMode} refreshKey={tab} />
       <aside className={styles.workspacePreview}>
         <V4PreviewWorkspace>
         {tab === "detail" ? <V4DetailDraft
+            displayOnly={salesMode !== "retail"}
           id="new" name={draftName} image={draftImage} status={status}
           originalPrice={showOriginalPrice ? originalPrice : ""} price={draftPrice} priceNote={detailDraft.priceNote}
           spec={detailDraft.spec} expiry={detailDraft.expiryNote} expiring={false}
           expiryPrimary={detailDraft.expiryNote} intro={detailDraft.intro || detailDraft.description}
           features={product?.features ?? []} suitableFor={product?.suitableFor ?? []}
           expandedInfo={product?.expandedInfo ?? []} usage={detailDraft.usage} category={product?.category ?? ""}
-        /> : <V4CardDraft name={draftName} image={draftImage} status={status}
+        /> : <V4CardDraft displayOnly={salesMode !== "retail"} name={draftName} image={draftImage} status={status}
           price={formatDraftMoney(draftPrice)}
           originalPrice={showOriginalPrice && originalPrice ? `原價 ${formatDraftMoney(originalPrice)}` : undefined} />}
       </V4PreviewWorkspace>

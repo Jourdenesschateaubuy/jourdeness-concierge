@@ -154,7 +154,7 @@ export default function AdminStorefrontShell() {
 
   useEffect(() => {
     function handleStudioMessage(event: MessageEvent) {
-      if (event.origin !== window.location.origin) return;
+      if (event.origin !== window.location.origin || event.source !== storefrontFrameRef.current?.contentWindow) return;
 
       const data = event.data as
         | {

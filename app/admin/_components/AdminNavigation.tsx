@@ -37,17 +37,8 @@ const navigationItems: NavigationItem[] = [
     label: "商品",
   },
   {
-    href: "/admin/products/health",
-    label: "商品資料健檢",
-  },
-  {
     href: "/admin/categories",
     label: "分類",
-  },
-  {
-    href: "/admin/series",
-    label: "系列",
-    disabled: true,
   },
   {
     href: "/admin/homepage-studio",
@@ -237,8 +228,7 @@ export default function AdminNavigation() {
               ? pathname === "/admin"
               : item.href === "/admin/products"
                 ? pathname === "/admin/products" ||
-                  (pathname.startsWith("/admin/products/") &&
-                    !pathname.startsWith("/admin/products/health"))
+                  pathname.startsWith("/admin/products/")
                 : pathname === item.href ||
                   pathname.startsWith(`${item.href}/`);
 

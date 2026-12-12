@@ -4,6 +4,7 @@ import {
   replaceProductCatalogCategories,
 } from "../../../lib/catalog-repository";
 import { revalidatePath } from "next/cache";
+import { validateProductSalesMode, type ProductSalesMode } from "../../../lib/product-sales-mode";
 import { redirect } from "next/navigation";
 import { hasValidAdminSession } from "../../../lib/admin-auth";
 
@@ -102,11 +103,26 @@ function catalogCategoryIdsFromForm(
   );
 }
 
+function requestedSalesMode(formData: FormData) {
+  return validateProductSalesMode(formData.has("salesMode") ? formData.get("salesMode") : undefined);
+}
+
+function guardSalesModeActivation(mode: ProductSalesMode | undefined, existing?: ProductSalesMode) {
+  // G7.3 temporary activation gate: remove only after public and order guards are installed.
+  if (mode === "display_only" && existing !== "display_only") {
+    throw new Error("僅展示模式尚未開放儲存，請待 G7 權限防護完成。");
+  }
+}
+
 function productInputFromForm(
-  formData: FormData
+  formData: FormData,
+  existingMode?: ProductSalesMode
 ): ProductWriteInput {
+  const salesMode = requestedSalesMode(formData);
+  guardSalesModeActivation(salesMode, existingMode);
+  const effectiveMode = salesMode ?? existingMode ?? "retail";
   const name = stringValue(formData, "name");
-  const category = stringValue(formData, "category");
+  const category = stringValue(formData, "category") || "未分類";
   const image = stringValue(formData, "image");
   const rawSalePrice = stringValue(formData, "price");
   const rawOriginalPrice = stringValue(formData, "originalPrice");
@@ -119,25 +135,22 @@ function productInputFromForm(
   const salePriceAmount =
     normalizeMoneyAmount(rawSalePrice);
   const originalPriceAmount = normalizeMoneyAmount(rawOriginalPrice);
+  if (rawOriginalPrice && !originalPriceAmount) throw new Error("原價請填入大於 0 的整數");
 
   if (!name) throw new Error("商品名稱不能空白");
   if (!category) throw new Error("商品分類不能空白");
   if (!image) throw new Error("商品圖片路徑不能空白");
 
-  if (status === "active" && !storefrontCategory) {
-    throw new Error(
-      "上架中的商品必須設定前台主分類，否則正式商城不會顯示。"
-    );
-  }
+  // Frontend category is optional.
 
-  if (!salePriceAmount) {
+  if (!salePriceAmount && (effectiveMode === "retail" || rawSalePrice)) {
     throw new Error("售價請填入大於 0 的整數");
   }
 
-  const price =
-    formatStandardPriceText(salePriceAmount as number, category);
+  const price = salePriceAmount ? formatStandardPriceText(salePriceAmount, category) : "";
 
   return {
+    salesMode,
     sku: optionalString(formData, "sku"),
     name,
     category,
@@ -179,13 +192,11 @@ export async function createProductAction(formData: FormData) {
   await replaceProductCatalogCategories(
     product.id,
     catalogCategoryIdsFromForm(formData),
-    product.storefrontCategory?.trim() ||
-      product.category.trim()
+    stringValue(formData, "storefrontCategory")
   );
 
   revalidatePath("/admin");
   revalidatePath("/admin/products");
-  revalidatePath("/admin/products/health");
   revalidatePath("/");
   redirect(`/admin/products/${product.id}/edit?saved=created`);
 }
@@ -211,7 +222,6 @@ export async function changeProductStatusValueAction(
 
   revalidatePath("/admin");
   revalidatePath("/admin/products");
-  revalidatePath("/admin/products/health");
   revalidatePath("/");
 }
 
@@ -230,7 +240,7 @@ export async function updateProductAction(formData: FormData) {
     throw new Error("找不到這筆商品");
   }
 
-  const input = productInputFromForm(formData);
+  const input = productInputFromForm(formData, existingProduct.salesMode);
 
   const product = await updateDatabaseProduct(id, input);
 
@@ -241,14 +251,12 @@ export async function updateProductAction(formData: FormData) {
   await replaceProductCatalogCategories(
     id,
     catalogCategoryIdsFromForm(formData),
-    product.storefrontCategory?.trim() ||
-      product.category.trim()
+    stringValue(formData, "storefrontCategory")
   );
 
 
   revalidatePath("/admin");
   revalidatePath("/admin/products");
-  revalidatePath("/admin/products/health");
   revalidatePath("/");
   revalidatePath(`/admin/products/${id}/edit`);
 
@@ -274,19 +282,15 @@ export async function updateProductEditorAction(
   }
 
   if (editorTab === "detail") {
-    const category = stringValue(formData, "category");
+    const category = stringValue(formData, "category") || existingProduct.category;
     const storefrontCategory = stringValue(
       formData,
       "storefrontCategory"
     );
 
-    if (!category) {
-      throw new Error("商品分類不能空白");
-    }
+    // Keep the existing internal category when no storefront category is chosen.
 
-    if (!storefrontCategory) {
-      throw new Error("主要分類不能空白");
-    }
+    // Frontend category is optional.
 
     const product = await updateDatabaseProductPartial(id, {
       category,
@@ -319,14 +323,18 @@ export async function updateProductEditorAction(
     const originalPriceAmount = normalizeMoneyAmount(
       stringValue(formData, "originalPrice")
     );
+    if (stringValue(formData, "originalPrice") && !originalPriceAmount) throw new Error("原價請填入大於 0 的整數");
     const promotionText = optionalString(formData, "priceNote");
     const nextStatus = parseStatus(stringValue(formData, "status"));
+    const salesMode = requestedSalesMode(formData);
+    guardSalesModeActivation(salesMode, existingProduct.salesMode);
+    const effectiveMode = salesMode ?? existingProduct.salesMode;
 
     if (!name) {
       throw new Error("商品名稱不能空白");
     }
 
-    if (!rawSalePrice) {
+    if (!rawSalePrice && effectiveMode === "retail") {
       throw new Error(
         "售價／前台顯示文字不能空白"
       );
@@ -334,7 +342,7 @@ export async function updateProductEditorAction(
 
     if (
       !salePriceAmount &&
-      nextStatus === "active"
+      (effectiveMode === "retail" ? (nextStatus === "active" || existingProduct.salesMode === "display_only") : Boolean(rawSalePrice))
     ) {
       throw new Error(
         "上架商品的售價請填入大於 0 的整數"
@@ -356,6 +364,7 @@ export async function updateProductEditorAction(
     }
 
     const product = await updateDatabaseProductPartial(id, {
+      salesMode,
       name,
       originalPriceAmount: originalPriceAmount ?? null,
       originalPrice: formatOriginalPriceText(originalPriceAmount) ?? "",
@@ -370,6 +379,7 @@ export async function updateProductEditorAction(
           }
         : {
             price: rawSalePrice,
+            salePriceAmount: null,
           }),
       image,
       gallery: stringValues(formData, "gallery"),
@@ -385,15 +395,8 @@ export async function updateProductEditorAction(
 
   revalidatePath("/admin");
   revalidatePath("/admin/products");
-  revalidatePath("/admin/products/health");
   revalidatePath("/");
   revalidatePath(`/admin/products/${id}/edit`);
-
-  const returnTo = stringValue(formData, "returnTo");
-
-  if (returnTo === "/admin/products/health") {
-    redirect(`/admin/products/health?refreshed=${id}`);
-  }
 
   const safeTab =
     editorTab === "detail"
@@ -429,7 +432,6 @@ export async function deleteProductAction(formData: FormData) {
 
   revalidatePath("/admin");
   revalidatePath("/admin/products");
-  revalidatePath("/admin/products/health");
   revalidatePath("/");
 }
 export async function saveProductSortOrderAction(
@@ -467,6 +469,5 @@ export async function saveProductSortOrderAction(
 
   revalidatePath("/admin");
   revalidatePath("/admin/products");
-  revalidatePath("/admin/products/health");
   revalidatePath("/");
 }

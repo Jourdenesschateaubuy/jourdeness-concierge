@@ -1,4 +1,8 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { hasValidAdminSession } from "../../../../lib/admin-auth";
+import { listDatabaseProducts } from "../../../../lib/product-repository";
+import { listBundleOffers } from "../../../../lib/bundle-offer-repository";
+import { publicRankingConfig } from "../../../../lib/site-studio-public-ranking";
 
 import {
   getSiteStudioConfig,
@@ -17,14 +21,30 @@ export async function GET(
         "mode"
       );
 
+    // G7.4B: Draft configuration requires admin authentication.
+    if (mode === "draft" && !(await hasValidAdminSession())) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        {
+          status: 401,
+          headers: { "Cache-Control": "no-store" },
+        }
+      );
+    }
+
     const config =
       mode === "draft"
         ? await getSiteStudioDraftConfig()
         : await getSiteStudioConfig();
 
+    const [products, offers] = await Promise.all([
+      listDatabaseProducts({ includeInactive: true }),
+      listBundleOffers(),
+    ]);
+
     return NextResponse.json(
       {
-        config,
+        config: publicRankingConfig(config, products, offers),
         mode:
           mode === "draft"
             ? "draft"

@@ -79,7 +79,6 @@ export default async function EditProductPage({
         product={product}
         action={updateProductAction}
         initialTab={tab === "detail" ? "detail" : "card"}
-        returnTo={from === "health" ? "/admin/products/health" : undefined}
         catalogCategories={catalogCategories}
         catalogSeries={catalogSeries}
         initialCategoryIds={initialCategoryIds}

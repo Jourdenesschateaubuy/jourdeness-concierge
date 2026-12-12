@@ -1,4 +1,5 @@
 "use client";
+import { spaPublicText, hasSpaPriceCopy } from "../lib/spa-public-copy";
 import luxuryHome from "./styles/luxury-home.module.css";
 import { splitBundlePriceRows } from "./components/v4-bundle-price";
 import V4BundleDetail from "./components/V4BundleDetail";
@@ -17,9 +18,6 @@ import {
   CART_STORAGE_KEY,
   CUSTOMER_DRAFT_STORAGE_KEY,
   LAST_ORDER_NUMBER_STORAGE_KEY,
-  LIFF_SDK_SRC,
-  LINE_LIFF_ID,
-  LINE_PROFILE_STORAGE_KEY,
   MASK_BUCKET_PRODUCT_IDS_V361,
   MASK_BUCKET_UNIT_PRICE_V361,
   buildSimpleCartKey,
@@ -30,24 +28,18 @@ import {
   getMaskBucketQuantityV361,
   getMaskPromotionNoticeV361,
   isSevenSequenceOilV354,
-  productContentOverrides,
-  productContentOverridesV362,
-  productContentOverridesV376,
-  productContentOverridesV377,
   productImageFallbacks,
-  products as fallbackProducts,
   sevenSequenceOilIdsV354,
   sevenSequenceOilOrderV377,
   skinFilters,
-} from "../lib/storefront-core";
+} from "../lib/storefront-client";
 import type {
   CartItem,
   CustomerForm,
-  LineProfile,
   MainCategory,
   Product,
   SkinFilter,
-} from "../lib/storefront-core";
+} from "../lib/storefront-client";
 import { readJsonResponse } from "../lib/http-json";
 import {
   DEFAULT_SITE_STUDIO_CONFIG,
@@ -192,9 +184,14 @@ type BundleCartItem = {
   selections: BundleCartSelection[];
   gifts?: BundleCartGift[];
 };
+import { makeOrderSnapshot, saveOrderSnapshot, type OrderSnapshot } from "@/lib/order-snapshot";
+import V4OrderSuccess from "./components/V4OrderSuccess";
+import { useRef as useOrderSubmissionRef } from "react";
+import V4Account from "./components/V4Account";
+
 function Home() {
   const [products, setProducts] = useState<StorefrontProduct[]>(
-    () => fallbackProducts as StorefrontProduct[]
+    () => []
   );
   const [siteStudioConfig, setSiteStudioConfig] =
     useState<SiteStudioConfig>(() => DEFAULT_SITE_STUDIO_CONFIG);
@@ -227,7 +224,12 @@ function Home() {
     useState<BundleCartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const orderSubmissionLock = useOrderSubmissionRef(false);
+  const [accountInitialOrder, setAccountInitialOrder] = useState("");
   const [isSuccessOpen, setIsSuccessOpen] = useState(false);
+  // V4-UX08A: retain the confirmed receipt even when device storage fails.
+  const [latestOrderSnapshot, setLatestOrderSnapshot] = useState<OrderSnapshot | null>(null);
+  const [orderSnapshotSaved, setOrderSnapshotSaved] = useState(false);
   const [lastSubmittedOrderNumber, setLastSubmittedOrderNumber] = useState("");
   const [successLineMessage, setSuccessLineMessage] = useState("");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -314,12 +316,12 @@ function Home() {
     address: "",
     note: "",
   });
-  const [lineProfile, setLineProfile] = useState<LineProfile | null>(null);
-  const [lineBindingStatus, setLineBindingStatus] =
-    useState<"idle" | "loading" | "ready" | "unavailable" | "error">("idle");
-  const [lineBindingMessage, setLineBindingMessage] = useState("");
   const [lineCopyMessage, setLineCopyMessage] = useState("");
   const [hasRestoredSavedDraft, setHasRestoredSavedDraft] = useState(false);
+  const [productLoadStatus, setProductLoadStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [bundleLoadStatus, setBundleLoadStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [catalogRetry, setCatalogRetry] = useState(0);
+  const catalogReady = productLoadStatus === "ready" && bundleLoadStatus === "ready";
   const [isAdminMode, setIsAdminMode] = useState(false);
   const [isAdminEditMode, setIsAdminEditMode] = useState(false);
   const [managedProductId, setManagedProductId] = useState<number | null>(null);
@@ -389,13 +391,29 @@ function Home() {
   }
 
 
+  function projectStudioProduct(product: StorefrontProduct): StorefrontProduct {
+    if (product.salesMode === "retail") return product;
+    const text = (value: string | null | undefined) => spaPublicText(value) ?? "";
+    const list = (values: string[] | undefined) => (values ?? []).filter(v => !hasSpaPriceCopy(v));
+    return { ...product, name: text(product.name) || "SPA 專業保養商品",
+      cardName: text(product.cardName), cardSubtitle: text(product.cardSubtitle),
+      series: text(product.series), description: text(product.description),
+      spec: text(product.spec), intro: text(product.intro), expiryNote: text(product.expiryNote),
+      usage: text(product.usage), notice: text(product.notice),
+      features: list(product.features), suitableFor: list(product.suitableFor),
+      expandedInfo: (product.expandedInfo ?? []).filter(v => !hasSpaPriceCopy(v.title) && !hasSpaPriceCopy(v.content)),
+      price: "", originalPrice: undefined, salePriceAmount: undefined, originalPriceAmount: undefined,
+      priceNote: undefined, promotionText: undefined, legacyContent: {},
+    };
+  }
+  const studioRawDraftsRef = useRef(new Map<number, StorefrontProduct>());
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setIsAdminMode(params.get("admin") === "1");
     setIsAdminEditMode(params.get("edit") === "1");
 
     function handleAdminMessage(event: MessageEvent) {
-      if (event.origin !== window.location.origin) return;
+      if (event.origin !== window.location.origin || event.source !== window.parent || window.parent === window || params.get("admin") !== "1") return;
 
       const data = event.data as
         | {
@@ -416,25 +434,30 @@ function Home() {
         const productId = Number(data.productId);
         const patch = data.patch as Partial<StorefrontProduct>;
 
-        setProducts((currentProducts) =>
-          currentProducts.map((product) =>
-            product.id === productId
-              ? {
-                  ...product,
-                  ...patch,
-                }
-              : product
-          )
-        );
-
-        setSelectedDetailProduct((currentProduct) =>
-          currentProduct?.id === productId
-            ? {
-                ...currentProduct,
-                ...patch,
-              }
-            : currentProduct
-        );
+        const base = studioRawDraftsRef.current.get(productId) ?? products.find(p => p.id === productId);
+        if (!base) return;
+        const raw = { ...base, ...patch };
+        // G7.6F-2: keep studio-only structured prices in sync with draft text.
+        const draftAmount = (value: unknown): number | undefined => {
+          if (typeof value !== "string") return undefined;
+          const match = value.trim().match(/^(?:原價|產地價|售價|活動價)?\s*(?:NT\$|\$)?\s*(\d+(?:,\d{3})*)$/);
+          if (!match) return undefined;
+          const amount = Number(match[1].replace(/,/g, ""));
+          return Number.isSafeInteger(amount) && amount > 0 && amount <= 2147483647 ? amount : undefined;
+        };
+        if (Object.prototype.hasOwnProperty.call(patch, "price")) {
+          raw.salePriceAmount = draftAmount(patch.price);
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "originalPrice")) {
+          raw.originalPriceAmount = draftAmount(patch.originalPrice);
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "priceNote")) {
+          raw.promotionText = typeof patch.priceNote === "string" ? patch.priceNote.trim() : undefined;
+        }
+        studioRawDraftsRef.current.set(productId, raw);
+        const visible = projectStudioProduct(raw);
+        setProducts(current => current.map(p => p.id === productId ? visible : p));
+        setSelectedDetailProduct(current => current?.id === productId ? visible : current);
 
         return;
       }
@@ -507,42 +530,27 @@ function Home() {
     let cancelled = false;
 
     async function loadStorefrontProducts() {
+      setProductLoadStatus("loading");
       try {
-        const response = await fetch("/api/storefront/products", {
-          cache: "no-store",
-        });
-
-        if (!response.ok) return;
-
-        const payload =
-          await readJsonResponse<{
-            products?: StorefrontProduct[];
-          }>(
-            response,
-            "商品資料同步失敗"
-          );
-
-        if (
-          !cancelled &&
-          Array.isArray(payload.products) &&
-          payload.products.length > 0
-        ) {
+        const response = await fetch("/api/storefront/products", { cache: "no-store", signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error("Product API failed");
+        const payload = await readJsonResponse<{ products?: StorefrontProduct[] }>(response, "商品資料同步失敗");
+        if (!Array.isArray(payload.products)) throw new Error("Invalid product payload");
+        if (!cancelled) {
+          studioRawDraftsRef.current.clear();
           setProducts(payload.products);
+          setProductLoadStatus("ready");
         }
       } catch (error) {
-        console.warn(
-          "[Jourdeness] 商品資料同步失敗，保留 storefront fallback。",
-          error
-        );
+        if (!cancelled) {
+          setProductLoadStatus("error");
+          console.warn("[Jourdeness] 商品資料同步失敗。", error);
+        }
       }
     }
-
     void loadStorefrontProducts();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    return () => { cancelled = true; };
+  }, [catalogRetry]);
 
   useEffect(() => {
     let cancelled = false;
@@ -593,41 +601,26 @@ function Home() {
     let cancelled = false;
 
     async function loadStorefrontBundleOffers() {
+      setBundleLoadStatus("loading");
       try {
-        const response = await fetch("/api/storefront/bundle-offers", {
-          cache: "no-store",
-        });
-
-        if (!response.ok) return;
-
-        const payload = await readJsonResponse<{
-          bundleOffers?: StorefrontBundleOffer[];
-        }>(
-          response,
-          "組合優惠資料同步失敗"
-        );
-
+        const response = await fetch("/api/storefront/bundle-offers", { cache: "no-store", signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error("Bundle API failed");
+        const payload = await readJsonResponse<{ bundleOffers?: StorefrontBundleOffer[] }>(response, "組合優惠資料同步失敗");
+        if (!Array.isArray(payload.bundleOffers)) throw new Error("Invalid bundle payload");
         if (!cancelled) {
-          setBundleOffers(
-            Array.isArray(payload.bundleOffers)
-              ? payload.bundleOffers
-              : []
-          );
+          setBundleOffers(payload.bundleOffers);
+          setBundleLoadStatus("ready");
         }
       } catch (error) {
-        console.warn(
-          "[Jourdeness] 組合優惠資料同步失敗。",
-          error
-        );
+        if (!cancelled) {
+          setBundleLoadStatus("error");
+          console.warn("[Jourdeness] 組合優惠資料同步失敗。", error);
+        }
       }
     }
-
     void loadStorefrontBundleOffers();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    return () => { cancelled = true; };
+  }, [catalogRetry]);
 
   useEffect(() => {
     let cancelled = false;
@@ -906,8 +899,7 @@ function Home() {
     // 正式多分類資料存在時，
     // relation table 是唯一判斷來源。
     if (
-      assignedCategories &&
-      assignedCategories.length > 0
+      assignedCategories !== undefined
     ) {
       return assignedCategories.includes(
         categoryName
@@ -1182,6 +1174,14 @@ function Home() {
     )
     .filter(({ product, searchScore }) => {
       if (normalizedSearchQuery) return searchScore !== null;
+      if (product.salesMode !== "retail" && (
+        selectedCategory === "本月優惠" ||
+        String(selectedCategory) === "組合價" ||
+        String(selectedCategory) === "組合優惠價" ||
+        commerceFilter === "deals-combo" ||
+        commerceFilter === "quick-monthly" ||
+        ["買一送一", "任選優惠", "組合優惠", "限量優惠"].includes(selectedSeries)
+      )) return false;
 
       if (commerceFilter) {
         return productMatchesCommerceFilter(product, commerceFilter);
@@ -1423,67 +1423,8 @@ const sevenSequenceGuideV377 = [
       );
 
   // V3.8.0：首頁「本月優惠・活動方案」改為方案導向，不再重複 TOP 排行榜商品。
-  const monthlyOfferCardsV380 = [
-    {
-      badge: "潔顏組合",
-      title: "龍血潔顏慕絲＋卸妝油",
-      description: "潔顏 × 卸妝一次補齊",
-      price: "1＋1 $1,080",
-      productId: null as number | null,
-    },
-    {
-      badge: "頭皮髮品",
-      title: "龍血洗髮精＋阿甘甦醒髮根養護液",
-      description: "洗髮 × 髮根養護日常組合",
-      price: "1＋1 $1,500",
-      productId: null as number | null,
-    },
-    {
-      badge: "亮白保養",
-      title: "櫻の雪傳明酸美白三件組",
-      description: "精華液30mL＋乳液100mL，贈化妝水150mL",
-      price: "組合價 $1,780",
-      productId: null as number | null,
-    },
-    {
-      badge: "口腔護理",
-      title: "齒齦保健牙膏",
-      description: "薰衣草舒緩／龍血修護自由搭配",
-      price: "買二送一・共3支 $500",
-      productId: null as number | null,
-    },
-    {
-      badge: "手部保養",
-      title: "護手霜三款自由配",
-      description: "薰衣草／櫻之雪／茶樹自由搭配",
-      price: "買二送一・共3支 $580",
-      productId: null as number | null,
-    },
-    {
-      badge: "洗沐香氛",
-      title: "龍血香氛皂自由配",
-      description: "日常洗沐香氣自由搭配",
-      price: "單入 $290｜任選4入 $799",
-      productId: null as number | null,
-    },
-    {
-      badge: "身體舒壓",
-      title: "石墨烯電氣石精油貼布",
-      description: "涼感／溫感自由搭配",
-      price: "單盒 $500｜任選4盒 $1,099｜任選10盒 $2,500",
-      productId: null as number | null,
-    },
-    {
-      badge: "龍血修護",
-      title: "龍血求麗修護霜",
-      description: "單瓶 $1,190；第二件享5折",
-      price: "2瓶 $1,785",
-      image: "/api/studio/media/35/file",
-      productId: 121 as number | null,
-    },
-  ];
+  // Legacy monthly promotion prices removed. Current prices come from the public catalog.
 
-  // V3.8.0：臉部保養改為「依肌膚需求選保養」，每次只呈現一組 4 款，避免首頁過長。
   function getConfiguredSectionProducts(
     sectionKey: SiteStudioSectionKey,
     fallbackProductIds: number[]
@@ -1632,6 +1573,7 @@ const sevenSequenceGuideV377 = [
 
   const quickFilterPromoProducts = activeQuickFilterLayout
     ? collectionProducts.filter((product) => {
+        if (product.salesMode !== "retail") return false;
         if (activeQuickFilterLayout.promoIds?.length) {
           return activeQuickFilterLayout.promoIds.includes(product.id);
         }
@@ -1768,8 +1710,8 @@ const sevenSequenceGuideV377 = [
       0
     ) + bundleCartTotalQuantity;
   function getEstimatedUnitPrice(product: Product) {
-    const match = product.price.match(/\$\s*([\d,]+)/);
-    return match ? Number(match[1].replace(/,/g, "")) : 0;
+    const amount = product.salePriceAmount;
+    return product.salesMode === "retail" && typeof amount === "number" && Number.isSafeInteger(amount) && amount > 0 && amount <= 2147483647 ? amount : 0;
   }
 
   function getCartItemUnitPrice(item: CartItem) {
@@ -1777,7 +1719,8 @@ const sevenSequenceGuideV377 = [
   }
 
   function getCartItemDisplayPrice(item: CartItem) {
-    return displayPrice(item.product);
+    const amount = getCartItemUnitPrice(item);
+    return amount > 0 ? `NT$${amount.toLocaleString("zh-TW")}` : "售價待確認";
   }
 
   const cartRegularSubtotalV361 = cartItems.reduce(
@@ -1795,11 +1738,7 @@ const sevenSequenceGuideV377 = [
       0
     );
 
-  const cartEstimatedSubtotal =
-    cartRegularSubtotalV361 -
-    maskBucketRegularSubtotalV361 +
-    maskPromotionV361.totalPrice +
-    bundleCartSubtotal;
+  const cartEstimatedSubtotal = cartRegularSubtotalV361 + bundleCartSubtotal;
   const freeShippingThresholdV355 = 3000;
   const freeShippingRemainingV355 = Math.max(
     freeShippingThresholdV355 - cartEstimatedSubtotal,
@@ -2114,9 +2053,40 @@ const sevenSequenceGuideV377 = [
     return "home-combo-products";
   }
 
+  // UX-01: remember browsing position on the history entry we are leaving.
+  function rememberBrowsePositionUX01() {
+    if (typeof window === "undefined") return;
+    const collection = document.querySelector<HTMLElement>(".collection-page-view");
+    const search = document.querySelector<HTMLElement>(".search-dropdown-v342");
+    window.history.replaceState({
+      ...window.history.state,
+      jourdenessBrowseUX01: {
+        windowY: window.scrollY,
+        collectionY: collection?.scrollTop ?? 0,
+        searchY: search?.scrollTop ?? 0,
+        searchOpen: isSearchOpen,
+      },
+    }, "", window.location.href);
+  }
+
+  function restoreBrowsePositionUX01(position: {
+    windowY: number; collectionY: number; searchY: number; searchOpen: boolean;
+  }) {
+    setIsSearchOpen(position.searchOpen);
+    // Allow React to render the originating list and native history traversal to finish.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      window.scrollTo({ top: position.windowY, behavior: "instant" });
+      const collection = document.querySelector<HTMLElement>(".collection-page-view");
+      const search = document.querySelector<HTMLElement>(".search-dropdown-v342");
+      if (collection) collection.scrollTop = position.collectionY;
+      if (search) search.scrollTop = position.searchY;
+    }));
+  }
+
   function openCollectionPage() {
     if (typeof window !== "undefined" && !isCollectionOpen) {
       setCollectionReturnScrollY(window.scrollY);
+      rememberBrowsePositionUX01();
 
       window.history.pushState(
         {
@@ -2388,6 +2358,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function displayOriginalPrice(product: Product) {
+    if (product.salesMode !== "retail") return "";
     const value = product.originalPrice?.trim() ?? "";
     const legacyMatch = value.match(
       /^原價\s*\$\s*([\d,]+)$/
@@ -2400,6 +2371,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function hasKnownOriginalPrice(product: Product) {
+    if (product.salesMode !== "retail") return false;
     if (!product.originalPrice) return false;
     return !(
       product.originalPrice.includes("待補") ||
@@ -2409,29 +2381,15 @@ const sevenSequenceGuideV377 = [
   }
 
   function hasInquiryPrice(product: Product) {
-    return product.price.includes("待補") || product.price.includes("???");
+    return product.salesMode === "retail" && getEstimatedUnitPrice(product) <= 0;
   }
 
   function displayPrice(product: Product) {
-
-    if (hasInquiryPrice(product)) return "售價請洽小幫手";
-
-    const value = product.price.trim();
-    const legacyMatch = value.match(
-      /^產地價\s*\$\s*([\d,]+)$/
-    );
-    const formatted = formatMoneyValue(
-      legacyMatch?.[1] ?? value
-    );
-
-    if (!formatted) return value;
-
-    const label =
-      product.category === "外部廠商"
-        ? "售價"
-        : "產地價";
-
-    return `${label} $ ${formatted}`;
+    if (product.salesMode !== "retail") return "";
+    const amount = getEstimatedUnitPrice(product);
+    if (amount <= 0) return "售價請洽小幫手";
+    const label = product.category === "外部廠商" ? "售價" : "產地價";
+    return `${label} $ ${amount.toLocaleString("zh-TW")}`;
   }
 
   function getStorefrontStatus(product: Product) {
@@ -2457,7 +2415,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function isCartDisabled(product: Product) {
-    return isInactive(product) || isSoldOut(product) || isComingSoon(product);
+    return product.salesMode !== "retail" || getStorefrontStatus(product) !== "active" || getEstimatedUnitPrice(product) <= 0;
   }
 
   function getUnavailableLabel(product: Product) {
@@ -2471,7 +2429,7 @@ const sevenSequenceGuideV377 = [
 
     const candidates = [
       product.image,
-      ...(productImageFallbacks[product.id] ?? []),
+      ...(product.salesMode === "retail" ? productImageFallbacks[product.id] ?? [] : []),
       ...(product.gallery ?? []),
     ].filter((image): image is string => Boolean(image && !image.includes("placeholder")));
 
@@ -2517,7 +2475,7 @@ const sevenSequenceGuideV377 = [
 
 
   function isExpiringDeal(product: Product) {
-    return expiringProductIds.has(product.id);
+    return product.salesMode === "retail" && expiringProductIds.has(product.id);
   }
 
   function getProductTags(product: Product): string[] {
@@ -2687,6 +2645,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function displayTags(product: Product) {
+    if (product.salesMode !== "retail") return getProductTags(product).slice(0, 3);
     const tags: string[] = [];
     const promoText = `${product.price} ${product.originalPrice ?? ""} ${productContent(product).priceNote ?? ""}`;
 
@@ -2716,6 +2675,7 @@ const sevenSequenceGuideV377 = [
 
 
   function getCommerceBadgeLabel(product: Product) {
+    if (product.salesMode !== "retail") return "SPA COLLECTION";
     const topBadge = getTopPickBadge(product);
     if (topBadge) return topBadge;
 
@@ -2884,9 +2844,8 @@ const sevenSequenceGuideV377 = [
       .slice(0, 4);
   }
 
-  function openBundleOfferDetail(
-    offer: StorefrontBundleOffer
-  ) {
+  function openBundleOfferDetail(offer: StorefrontBundleOffer) {
+    if (!selectedDetailProduct && !selectedBundleOffer) rememberBrowsePositionUX01();
     setSelectedDetailProduct(null);
     setSelectedBundleOffer(offer);
     setDetailGalleryIndex(0);
@@ -2962,6 +2921,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function openProductDetail(product: Product, pushHistory = true) {
+    if (pushHistory && !selectedDetailProduct && !selectedBundleOffer) rememberBrowsePositionUX01();
     setSelectedDetailProduct(product);
 
     if (pushHistory && typeof window !== "undefined") {
@@ -3551,7 +3511,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function handleMonthlyOfferClickV380(
-    item: (typeof monthlyOfferCardsV380)[number]
+    item: { productId: number; title: string }
   ) {
     if (item.productId) {
       const product = products.find(
@@ -3578,7 +3538,7 @@ const sevenSequenceGuideV377 = [
 
   function handleMonthlyOfferDoubleClickV380(
     event: MouseEvent<HTMLElement>,
-    item: (typeof monthlyOfferCardsV380)[number]
+    item: { productId: number; title: string }
   ) {
     if (!isAdminMode || !isAdminEditMode || !item.productId) return;
 
@@ -3631,12 +3591,7 @@ const sevenSequenceGuideV377 = [
         : (
             Array.isArray(studioSection.productIds)
               ? studioSection.productIds
-              : monthlyOfferCardsV380
-                  .map((item) => item.productId)
-                  .filter(
-                    (id): id is number =>
-                      typeof id === "number"
-                  )
+              : [121]
           ).map((targetId) => ({
             targetType: "product" as const,
             targetId,
@@ -3706,33 +3661,6 @@ const sevenSequenceGuideV377 = [
           const productId =
             configuredItem.targetId;
 
-          const existingOffer =
-            monthlyOfferCardsV380.find(
-              (item) =>
-                item.productId ===
-                productId
-            );
-
-          if (existingOffer) {
-            return [
-              {
-                targetType: "product",
-                key:
-                  "product:" +
-                  productId,
-                badge:
-                  existingOffer.badge,
-                title:
-                  existingOffer.title,
-                description:
-                  existingOffer.description,
-                price:
-                  existingOffer.price,
-                productId,
-              },
-            ];
-          }
-
           const product =
             products.find(
               (candidate) =>
@@ -3740,7 +3668,7 @@ const sevenSequenceGuideV377 = [
                 productId
             );
 
-          if (!product) {
+          if (!product || product.salesMode !== "retail") {
             return [];
           }
 
@@ -3984,13 +3912,8 @@ const sevenSequenceGuideV377 = [
     );
   }
 
-  function productContent(product: Product) {
-    return {
-      ...(productContentOverrides[product.id] ?? {}),
-      ...(productContentOverridesV362[product.id] ?? {}),
-      ...(productContentOverridesV376[product.id] ?? {}),
-      ...(productContentOverridesV377[product.id] ?? {}),
-    };
+  function productContent(product: Product): Partial<Product> {
+    return product.salesMode === "retail" ? product.legacyContent ?? {} : {};
   }
 
   function getCardName(product: Product) {
@@ -4049,6 +3972,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function getPriceNote(product: Product) {
+    if (product.salesMode !== "retail") return "";
     if (product.priceNote || productContent(product).priceNote) {
       return product.priceNote ?? productContent(product).priceNote ?? "";
     }
@@ -4222,6 +4146,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function getPriceModeLabel(product: Product) {
+    if (product.salesMode !== "retail") return "";
     if (isComingSoon(product)) return "新品預告";
     if (product.category === "外部廠商") return "售價";
     if (hasInquiryPrice(product)) return "產地價洽詢";
@@ -4552,6 +4477,7 @@ const sevenSequenceGuideV377 = [
           name={product.name}
           visual={<ProductVisual product={product} variant={featured ? "featured" : "normal"} />}
           featured={featured}
+          displayOnly={product.salesMode !== "retail"}
           price={displayPrice(product)}
           originalPrice={hasKnownOriginalPrice(product) ? displayOriginalPrice(product) : undefined}
           comingSoon={comingSoon} soldOut={soldOut} unavailable={unavailable} inquiry={inquiry}
@@ -4572,6 +4498,10 @@ const sevenSequenceGuideV377 = [
                   return;
                 }
 
+                if (product.salesMode !== "retail") {
+                  openProductDetail(product);
+                  return;
+                }
                 addToCart(product);
               }}
         /></article>
@@ -4820,6 +4750,23 @@ const sevenSequenceGuideV377 = [
     );
   }
 
+  // G7.6E-2B: gifts are quantities per bundle, not per order.
+  function readBundlePlanGifts(plan: StorefrontBundleOffer["plans"][number]): BundleCartGift[] | null {
+    const raw = plan.gifts ?? [];
+    if (!Array.isArray(raw) || raw.length > 99) return null;
+    const result: BundleCartGift[] = [];
+    for (const gift of raw) {
+      if (!gift || typeof gift.name !== "string" || !gift.name.trim() ||
+          typeof gift.unitLabel !== "string" || !gift.unitLabel.trim() ||
+          !Number.isSafeInteger(gift.quantity) || gift.quantity < 1 || gift.quantity > 99 ||
+          (gift.productId != null && (!Number.isSafeInteger(gift.productId) || gift.productId < 1 || gift.productId > 2147483647))) {
+        return null;
+      }
+      result.push({ productId: gift.productId ?? undefined, name: gift.name.trim(), quantity: gift.quantity, unitLabel: gift.unitLabel.trim() });
+    }
+    return result;
+  }
+
   function confirmBundleMixMatchSelection() {
     if (
       !bundleMixMatchOffer ||
@@ -4906,6 +4853,7 @@ const sevenSequenceGuideV377 = [
 
           return (
             !item ||
+            !Number.isSafeInteger(selection.quantity) || selection.quantity < 1 || selection.quantity > 99 ||
             !["active", "inactive"].includes(item.product.status) ||
             (
               !bundleMixMatchOffer
@@ -4942,44 +4890,11 @@ const sevenSequenceGuideV377 = [
       "-mix-" +
       selectionKey;
 
-    const gifts: BundleCartGift[] =
-      (
-        activeBundleMixMatchPlan
-          .gifts ?? []
-      )
-        .filter(
-          (gift) =>
-            typeof gift.name ===
-              "string" &&
-            gift.name.trim() &&
-            Number.isFinite(
-              gift.quantity
-            ) &&
-            gift.quantity > 0 &&
-            typeof gift.unitLabel ===
-              "string" &&
-            gift.unitLabel.trim()
-        )
-        .map((gift) => ({
-          productId:
-            typeof gift.productId ===
-              "number" &&
-            Number.isInteger(
-              gift.productId
-            ) &&
-            gift.productId > 0
-              ? gift.productId
-              : undefined,
-          name: gift.name.trim(),
-          quantity: Math.max(
-            1,
-            Math.floor(
-              gift.quantity
-            )
-          ),
-          unitLabel:
-            gift.unitLabel.trim(),
-        }));
+    const gifts = readBundlePlanGifts(activeBundleMixMatchPlan);
+    if (gifts === null) {
+      setCartNotice("此優惠的贈品設定無效，請洽小幫手。");
+      return;
+    }
 
     setBundleCartItems(
       (currentItems) => {
@@ -4998,8 +4913,7 @@ const sevenSequenceGuideV377 = [
                 ? {
                     ...item,
                     quantity:
-                      item.quantity +
-                      1,
+                      Math.min(item.quantity + 1, 99),
                   }
                 : item
           );
@@ -5049,6 +4963,10 @@ const sevenSequenceGuideV377 = [
   function addBundleOfferToCart(
     offer: StorefrontBundleOffer
   ) {
+    if (offer.status !== "active") {
+      setCartNotice("此組合目前無法購買。");
+      return;
+    }
     if (
       offer.bundleType ===
       "mix_match"
@@ -5062,12 +4980,18 @@ const sevenSequenceGuideV377 = [
     const plan = offer.plans.find(
       (item) =>
         typeof item.priceAmount === "number" &&
-        Number.isFinite(item.priceAmount) &&
-        item.priceAmount > 0
+        Number.isSafeInteger(item.priceAmount) &&
+        item.priceAmount > 0 && item.priceAmount <= 2147483647
     );
 
     if (!plan || typeof plan.priceAmount !== "number") {
       setCartNotice("此組合尚未設定有效價格。");
+      return;
+    }
+
+    const gifts = readBundlePlanGifts(plan);
+    if (gifts === null) {
+      setCartNotice("此優惠的贈品設定無效，請洽小幫手。");
       return;
     }
 
@@ -5100,8 +5024,8 @@ const sevenSequenceGuideV377 = [
         supportedItems.some(
           (item) =>
             !["active", "inactive"].includes(item.product.status) ||
-            !Number.isFinite(item.quantity) ||
-            item.quantity <= 0
+            !Number.isSafeInteger(item.quantity) ||
+            item.quantity <= 0 || item.quantity > 99
         )
       ) {
         setCartNotice(
@@ -5171,8 +5095,7 @@ const sevenSequenceGuideV377 = [
                   ? {
                       ...item,
                       quantity:
-                        item.quantity +
-                        1,
+                        Math.min(item.quantity + 1, 99),
                     }
                   : item
             );
@@ -5195,6 +5118,7 @@ const sevenSequenceGuideV377 = [
               displayPriceText:
                 offer.cardPriceText,
               selections,
+              gifts,
             };
 
           return [
@@ -5226,6 +5150,7 @@ const sevenSequenceGuideV377 = [
     );
 
     if (
+      offer.items.length !== 2 ||
       buyItems.length !== 1 ||
       freeItems.length !== 1
     ) {
@@ -5236,19 +5161,13 @@ const sevenSequenceGuideV377 = [
     const buyItem = buyItems[0];
     const freeItem = freeItems[0];
 
-    const buyQuantity = Math.max(
-      1,
-      plan.buyQuantity ??
-        buyItem.quantity ??
-        1
-    );
-
-    const freeQuantity = Math.max(
-      1,
-      plan.freeQuantity ??
-        freeItem.quantity ??
-        1
-    );
+    const buyQuantity = plan.buyQuantity ?? buyItem.quantity;
+    const freeQuantity = plan.freeQuantity ?? freeItem.quantity;
+    if (![buyItem, freeItem].every(item => ["active", "inactive"].includes(item.product.status)) ||
+        ![buyQuantity, freeQuantity].every(quantity => Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= 99)) {
+      setCartNotice("此買送優惠的商品或數量設定無效。");
+      return;
+    }
 
     const selections: BundleCartSelection[] = [
       {
@@ -5287,7 +5206,7 @@ const sevenSequenceGuideV377 = [
           item.cartKey === cartKey
             ? {
                 ...item,
-                quantity: item.quantity + 1,
+                quantity: Math.min(item.quantity + 1, 99),
               }
             : item
         );
@@ -5304,6 +5223,7 @@ const sevenSequenceGuideV377 = [
         price: plan.priceAmount!,
         displayPriceText: offer.cardPriceText,
         selections,
+        gifts,
       };
 
       return [
@@ -5318,8 +5238,16 @@ const sevenSequenceGuideV377 = [
   }
 
   function addToCart(product: Product) {
+    if (product.salesMode !== "retail") {
+      setCartNotice("此商品僅供展示，不提供線上購買。");
+      return;
+    }
     if (isAdminMode && isAdminEditMode) {
       setManagedProductId(product.id);
+      return;
+    }
+    if (getEstimatedUnitPrice(product) <= 0) {
+      setCartNotice("此商品尚未設定有效售價，請洽小幫手。");
       return;
     }
 
@@ -5344,7 +5272,7 @@ const sevenSequenceGuideV377 = [
       if (existingItem) {
         return currentItems.map((item) =>
           item.cartKey === cartKey
-            ? { ...item, quantity: item.quantity + 1 }
+            ? { ...item, quantity: Math.min(item.quantity + 1, 99) }
             : item
         );
       }
@@ -5365,6 +5293,10 @@ const sevenSequenceGuideV377 = [
   }
 
   function updateCartQuantity(cartKey: string, quantity: number) {
+    if (!Number.isSafeInteger(quantity) || quantity > 99) {
+      setCartNotice("購買數量必須為 1 至 99 的整數。");
+      return;
+    }
     if (quantity <= 0) {
       removeFromCart(cartKey);
       return;
@@ -5381,6 +5313,10 @@ const sevenSequenceGuideV377 = [
     cartKey: string,
     quantity: number
   ) {
+    if (!Number.isSafeInteger(quantity) || quantity > 99) {
+      setCartNotice("購買數量必須為 1 至 99 的整數。");
+      return;
+    }
     if (quantity <= 0) {
       removeBundleCartItem(cartKey);
       return;
@@ -5424,91 +5360,6 @@ const sevenSequenceGuideV377 = [
     setSubmitMessage("");
   }
 
-  const saveLineProfile = useCallback((profile: LineProfile) => {
-    setLineProfile(profile);
-    setLineBindingStatus("ready");
-    setLineBindingMessage("");
-
-    try {
-      window.localStorage.setItem(LINE_PROFILE_STORAGE_KEY, JSON.stringify(profile));
-    } catch (error) {
-      // localStorage 失敗時不影響訂購流程。
-    }
-  }, []);
-
-  const fetchAndSaveLineProfile = useCallback(async () => {
-    if (!window.liff) return;
-
-    const profile = await window.liff.getProfile();
-
-    saveLineProfile({
-      userId: profile.userId,
-      displayName: profile.displayName,
-      pictureUrl: profile.pictureUrl,
-      statusMessage: profile.statusMessage,
-    });
-  }, [saveLineProfile]);
-
-  const loadLiffSdk = useCallback(() => {
-    return new Promise<void>((resolve, reject) => {
-      if (window.liff) {
-        resolve();
-        return;
-      }
-
-      const existingScript = document.querySelector<HTMLScriptElement>(
-        `script[src="${LIFF_SDK_SRC}"]`
-      );
-
-      if (existingScript) {
-        existingScript.addEventListener("load", () => resolve(), { once: true });
-        existingScript.addEventListener(
-          "error",
-          () => reject(new Error("LIFF SDK 載入失敗")),
-          { once: true }
-        );
-        return;
-      }
-
-      const script = document.createElement("script");
-      script.src = LIFF_SDK_SRC;
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("LIFF SDK 載入失敗"));
-      document.body.appendChild(script);
-    });
-  }, []);
-
-  const startLineBinding = useCallback(async () => {
-    // V4 Sandbox LINE Guard
-    if (process.env.NEXT_PUBLIC_JOURDENESS_DEV_SANDBOX === "true") {
-      setLineBindingStatus("unavailable");
-      setLineBindingMessage("Sandbox: LINE binding disabled.");
-      return;
-    }
-    if (!LINE_LIFF_ID) {
-      setLineBindingStatus("unavailable");
-      setLineBindingMessage("LINE 綁定尚未啟用");
-      return;
-    }
-
-    try {
-      setLineBindingStatus("loading");
-      setLineBindingMessage("");
-      await loadLiffSdk();
-      await window.liff?.init({ liffId: LINE_LIFF_ID });
-
-      if (!window.liff?.isLoggedIn()) {
-        window.liff?.login();
-        return;
-      }
-
-      await fetchAndSaveLineProfile();
-    } catch (error) {
-      setLineBindingStatus("error");
-      setLineBindingMessage("LINE 綁定暫時無法使用");
-    }
-  }, [fetchAndSaveLineProfile, loadLiffSdk]);
 
   useEffect(() => {
     if (!cartNotice) return;
@@ -5521,255 +5372,74 @@ const sevenSequenceGuideV377 = [
   }, [cartNotice]);
 
   useEffect(() => {
+    if (!catalogReady || hasRestoredSavedDraft) return;
     try {
       const savedCart = window.localStorage.getItem(CART_STORAGE_KEY);
 
       if (savedCart) {
-        const parsedCart = JSON.parse(savedCart);
+        let parsedCart: any = null;
+        try { parsedCart = JSON.parse(savedCart); } catch { /* Invalid cart does not discard contact draft. */ }
 
-        const savedLegacyItems: Array<Record<string, any>> =
-          Array.isArray(parsedCart)
-            ? parsedCart
-            : Array.isArray(parsedCart?.cartItems)
-              ? parsedCart.cartItems
-              : [];
-
-        const savedBundleItems: Array<Record<string, any>> =
-          !Array.isArray(parsedCart) &&
-          Array.isArray(parsedCart?.bundleCartItems)
-            ? parsedCart.bundleCartItems
-            : [];
-
-        if (savedLegacyItems.length > 0) {
-          const restoredCart: CartItem[] = [];
-
-          savedLegacyItems.forEach((savedItem) => {
-            const productId = Number(savedItem?.id);
-            const quantity = Number(savedItem?.quantity);
-            const product = products.find(
-              (item) => item.id === productId
-            );
-
-            if (
-              !product ||
-              !Number.isFinite(quantity) ||
-              quantity <= 0
-            ) {
-              return;
+        const savedLegacyItems = Array.isArray(parsedCart) ? parsedCart :
+          Array.isArray(parsedCart?.cartItems) ? parsedCart.cartItems : [];
+        const savedBundleItems = Array.isArray(parsedCart?.bundleCartItems) ? parsedCart.bundleCartItems : [];
+        const validQuantity = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 99;
+        const restoredCart = new Map<number, CartItem>();
+        for (const saved of savedLegacyItems) {
+          const id = Number(saved?.id), quantity = Number(saved?.quantity);
+          const product = products.find(p => p.id === id);
+          if (!product || getStorefrontStatus(product) !== "active" || isCartDisabled(product) || getEstimatedUnitPrice(product) <= 0 || !validQuantity(quantity)) continue;
+          const previous = restoredCart.get(id);
+          restoredCart.set(id, { cartKey: buildSimpleCartKey(id), product, quantity: Math.min(99, (previous?.quantity ?? 0) + quantity) });
+        }
+        setCartItems([...restoredCart.values()]);
+        const restoredBundles = new Map<string, BundleCartItem>();
+        for (const saved of savedBundleItems) {
+          const id = Number(saved?.bundleOfferId), planId = Number(saved?.planId), quantity = Number(saved?.quantity);
+          const offer = bundleOffers.find(o => o.id === id && o.status === "active");
+          const plan = offer?.plans.find(p => p.id === planId);
+          if (!offer || !plan || !validQuantity(quantity) || typeof plan.priceAmount !== "number" || !Number.isSafeInteger(plan.priceAmount) || plan.priceAmount <= 0 || plan.priceAmount > 2147483647) continue;
+          const gifts = readBundlePlanGifts(plan);
+          if (!gifts || !Array.isArray(saved?.selections) || saved.selections.length > 99) continue;
+          const pool = offer.items;
+          if (!pool.length || pool.some(m => !["active", "inactive"].includes(m.product.status))) continue;
+          const actual: Array<{productId:number;role:string;quantity:number}> = saved.selections.map((v: any) => ({productId: Number(v?.productId), role: v?.role, quantity: Number(v?.quantity)}));
+          if (actual.some((v: {productId:number;quantity:number}) => !Number.isSafeInteger(v.productId) || v.productId <= 0 || !validQuantity(v.quantity))) continue;
+          const make = (m: typeof pool[number], n: number): BundleCartSelection => ({productId:m.productId, role:m.role, name:m.product.name, quantity:n, image:m.product.image || undefined});
+          let selections: BundleCartSelection[];
+          let suffix: string;
+          if (offer.bundleType === "fixed_bundle") {
+            const fixed = pool.filter(m=>m.role==="fixed"), free=pool.filter(m=>m.role==="free");
+            if (!fixed.length || fixed.length+free.length!==pool.length || pool.some(m=>!validQuantity(m.quantity))) continue;
+            if (plan.requiredQuantity != null && fixed.reduce((n,m)=>n+m.quantity,0)!==plan.requiredQuantity) continue;
+            selections=[...fixed,...free].map(m=>make(m,m.quantity));
+            suffix="-fixed";
+          } else if (offer.bundleType === "buy_get") {
+            const buy=pool.filter(m=>m.role==="buy"), free=pool.filter(m=>m.role==="free");
+            if (pool.length!==2 || buy.length!==1 || free.length!==1) continue;
+            const b=plan.buyQuantity??buy[0].quantity, f=plan.freeQuantity??free[0].quantity;
+            if (!validQuantity(b)||!validQuantity(f)) continue;
+            selections=[make(buy[0],b),make(free[0],f)];
+            suffix="-buy-"+buy[0].productId+"-free-"+free[0].productId;
+          } else if (offer.bundleType === "mix_match") {
+            if (pool.some(m=>m.role!=="option") || !actual.length || !validQuantity(plan.requiredQuantity??0)) continue;
+            const chosen: BundleCartSelection[]=[];
+            for (const v of actual) {
+              const m=pool.find(m=>m.productId===v.productId);
+              if (!m || v.role!=="option" || (!offer.allowSameProduct && v.quantity!==1) || chosen.some(c=>c.productId===v.productId)) break;
+              chosen.push(make(m,v.quantity));
             }
-
-            const safeQuantity = Math.min(
-              Math.max(Math.floor(quantity), 1),
-              99
-            );
-
-            restoredCart.push({
-              cartKey: buildSimpleCartKey(productId),
-              product,
-              quantity: safeQuantity,
-            });
-          });
-
-          if (restoredCart.length > 0) {
-            setCartItems(restoredCart);
-          }
+            if (chosen.length!==actual.length || chosen.reduce((n,c)=>n+c.quantity,0)!==plan.requiredQuantity) continue;
+            selections=chosen.sort((a,b)=>a.productId-b.productId);
+            suffix="-mix-"+selections.map(c=>c.productId+"x"+c.quantity).join("-");
+          } else continue;
+          const signature=(v: {productId:number;role:string;quantity:number})=>JSON.stringify([v.productId,v.role,v.quantity]);
+          if (JSON.stringify(actual.map(signature).sort())!==JSON.stringify(selections.map(signature).sort())) continue;
+          const cartKey="bundle-"+id+"-plan-"+planId+suffix;
+          const previous=restoredBundles.get(cartKey);
+          restoredBundles.set(cartKey,{cartKey,bundleOfferId:id,planId,name:offer.name,image:offer.coverImage,quantity:Math.min(99,(previous?.quantity??0)+quantity),planLabel:plan.label,price:plan.priceAmount,displayPriceText:offer.cardPriceText,selections,gifts});
         }
-
-        const restoredBundleCart: BundleCartItem[] = [];
-
-        savedBundleItems.forEach((savedItem) => {
-          const bundleOfferId = Number(savedItem?.bundleOfferId);
-          const planId = Number(savedItem?.planId);
-          const quantity = Number(savedItem?.quantity);
-          const price = Number(savedItem?.price);
-          const name =
-            typeof savedItem?.name === "string"
-              ? savedItem.name.trim()
-              : "";
-
-          if (
-            !Number.isInteger(bundleOfferId) ||
-            bundleOfferId <= 0 ||
-            !Number.isInteger(planId) ||
-            planId <= 0 ||
-            !Number.isFinite(quantity) ||
-            quantity <= 0 ||
-            !Number.isFinite(price) ||
-            price <= 0 ||
-            !name
-          ) {
-            return;
-          }
-
-          const rawSelections: Array<Record<string, any>> =
-            Array.isArray(savedItem?.selections)
-              ? savedItem.selections
-              : [];
-
-          const selections: BundleCartSelection[] =
-            rawSelections
-              .map((selection) => {
-                const productId = Number(selection?.productId);
-                const selectionQuantity = Number(selection?.quantity);
-                const role = selection?.role;
-                const selectionName =
-                  typeof selection?.name === "string"
-                    ? selection.name.trim()
-                    : "";
-
-                const validRole =
-                  role === "fixed" ||
-                  role === "option" ||
-                  role === "buy" ||
-                  role === "free";
-
-                if (
-                  !Number.isInteger(productId) ||
-                  productId <= 0 ||
-                  !Number.isFinite(selectionQuantity) ||
-                  selectionQuantity <= 0 ||
-                  !validRole ||
-                  !selectionName
-                ) {
-                  return null;
-                }
-
-                const restoredSelection: BundleCartSelection = {
-                  productId,
-                  role,
-                  name: selectionName,
-                  quantity: Math.max(
-                    1,
-                    Math.floor(selectionQuantity)
-                  ),
-                  image:
-                    typeof selection?.image === "string"
-                      ? selection.image
-                      : undefined,
-                };
-
-                return restoredSelection;
-              })
-              .filter(
-                (selection): selection is BundleCartSelection =>
-                  selection !== null
-              );
-
-          if (selections.length === 0) {
-            return;
-          }
-
-          const rawGifts: Array<Record<string, any>> =
-            Array.isArray(savedItem?.gifts)
-              ? savedItem.gifts
-              : [];
-
-          const gifts: BundleCartGift[] =
-            rawGifts
-              .map((gift) => {
-                const giftName =
-                  typeof gift?.name === "string"
-                    ? gift.name.trim()
-                    : "";
-
-                const giftQuantity =
-                  Number(gift?.quantity);
-
-                const unitLabel =
-                  typeof gift?.unitLabel === "string"
-                    ? gift.unitLabel.trim()
-                    : "";
-
-                const rawProductId =
-                  gift?.productId;
-
-                const productId =
-                  rawProductId == null
-                    ? undefined
-                    : Number(rawProductId);
-
-                if (
-                  !giftName ||
-                  !Number.isFinite(
-                    giftQuantity
-                  ) ||
-                  giftQuantity <= 0 ||
-                  !unitLabel ||
-                  (
-                    productId !== undefined &&
-                    (
-                      !Number.isInteger(
-                        productId
-                      ) ||
-                      productId <= 0
-                    )
-                  )
-                ) {
-                  return null;
-                }
-
-                const restoredGift:
-                  BundleCartGift = {
-                  productId,
-                  name: giftName,
-                  quantity: Math.max(
-                    1,
-                    Math.floor(
-                      giftQuantity
-                    )
-                  ),
-                  unitLabel,
-                };
-
-                return restoredGift;
-              })
-              .filter(
-                (
-                  gift
-                ): gift is BundleCartGift =>
-                  gift !== null
-              );
-
-          const cartKey =
-            typeof savedItem?.cartKey === "string" &&
-            savedItem.cartKey.trim()
-              ? savedItem.cartKey
-              :
-                "bundle-" +
-                bundleOfferId +
-                "-plan-" +
-                planId;
-
-          restoredBundleCart.push({
-            cartKey,
-            bundleOfferId,
-            name,
-            image:
-              typeof savedItem?.image === "string"
-                ? savedItem.image
-                : undefined,
-            quantity: Math.min(
-              Math.max(Math.floor(quantity), 1),
-              99
-            ),
-            planId,
-            planLabel:
-              typeof savedItem?.planLabel === "string"
-                ? savedItem.planLabel
-                : "",
-            price,
-            displayPriceText:
-              typeof savedItem?.displayPriceText === "string"
-                ? savedItem.displayPriceText
-                : undefined,
-            selections,
-            gifts,
-          });
-        });
-
-        if (restoredBundleCart.length > 0) {
-          setBundleCartItems(restoredBundleCart);
-        }
+        setBundleCartItems([...restoredBundles.values()]);
       }
 
       const savedCustomerDraft = window.localStorage.getItem(CUSTOMER_DRAFT_STORAGE_KEY);
@@ -5800,36 +5470,12 @@ const sevenSequenceGuideV377 = [
         }));
       }
 
-      const savedLineProfile = window.localStorage.getItem(LINE_PROFILE_STORAGE_KEY);
-
-      if (savedLineProfile) {
-        const parsedLineProfile = JSON.parse(savedLineProfile) as Partial<LineProfile>;
-
-        if (
-          typeof parsedLineProfile.userId === "string" &&
-          typeof parsedLineProfile.displayName === "string"
-        ) {
-          setLineProfile({
-            userId: parsedLineProfile.userId,
-            displayName: parsedLineProfile.displayName,
-            pictureUrl:
-              typeof parsedLineProfile.pictureUrl === "string"
-                ? parsedLineProfile.pictureUrl
-                : undefined,
-            statusMessage:
-              typeof parsedLineProfile.statusMessage === "string"
-                ? parsedLineProfile.statusMessage
-                : undefined,
-          });
-        }
-      }
     } catch (error) {
-      window.localStorage.removeItem(CART_STORAGE_KEY);
-      window.localStorage.removeItem(CUSTOMER_DRAFT_STORAGE_KEY);
+      // Do not delete customer contact information on cart restoration failure.
     } finally {
       setHasRestoredSavedDraft(true);
     }
-  }, []);
+  }, [catalogReady, products, bundleOffers, hasRestoredSavedDraft]);
 
   useEffect(() => {
     try {
@@ -5848,50 +5494,9 @@ const sevenSequenceGuideV377 = [
     }
   }, []);
 
-  useEffect(() => {
-    // V4 Sandbox LINE Auto Init Guard
-    if (process.env.NEXT_PUBLIC_JOURDENESS_DEV_SANDBOX === "true") {
-      setLineBindingStatus("unavailable");
-      return;
-    }
-
-    if (!LINE_LIFF_ID) {
-      setLineBindingStatus("unavailable");
-      return;
-    }
-
-    let cancelled = false;
-
-    async function initLineBinding() {
-      try {
-        setLineBindingStatus("loading");
-        await loadLiffSdk();
-        await window.liff?.init({ liffId: LINE_LIFF_ID });
-
-        if (cancelled) return;
-
-        if (window.liff?.isLoggedIn()) {
-          await fetchAndSaveLineProfile();
-        } else {
-          setLineBindingStatus("ready");
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setLineBindingStatus("error");
-          setLineBindingMessage("LINE 綁定暫時無法使用");
-        }
-      }
-    }
-
-    initLineBinding();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchAndSaveLineProfile, loadLiffSdk]);
 
   useEffect(() => {
-    if (!hasRestoredSavedDraft) return;
+    if (!hasRestoredSavedDraft || !catalogReady) return;
 
     if (
       cartItems.length === 0 &&
@@ -5942,6 +5547,7 @@ const sevenSequenceGuideV377 = [
     cartItems,
     bundleCartItems,
     hasRestoredSavedDraft,
+    catalogReady,
   ]);
 
   useEffect(() => {
@@ -6036,12 +5642,16 @@ const sevenSequenceGuideV377 = [
       setSelectedBundleOffer(null);
       setDetailHistoryActive(false);
 
-      if (!shouldOpenCollection) {
+      const position = (event.state as { jourdenessBrowseUX01?: {
+        windowY: number; collectionY: number; searchY: number; searchOpen: boolean;
+      } } | null)?.jourdenessBrowseUX01;
+      if (position && Number.isFinite(position.windowY) &&
+          Number.isFinite(position.collectionY) && Number.isFinite(position.searchY) &&
+          typeof position.searchOpen === "boolean") {
+        restoreBrowsePositionUX01(position);
+      } else if (!shouldOpenCollection) {
         window.setTimeout(() => {
-          window.scrollTo({
-            top: collectionReturnScrollY,
-            behavior: "auto",
-          });
+          window.scrollTo({ top: collectionReturnScrollY, behavior: "auto" });
         }, 0);
       }
     }
@@ -6106,27 +5716,28 @@ const sevenSequenceGuideV377 = [
   }
 
   async function findUnavailableCartItems() {
+    if (!cartItems.length) return { unavailable: [] as CartItem[], changed: false, failed: false };
     try {
-      const response = await fetch("/api/storefront/products", {
-        cache: "no-store",
-      });
+      const response = await fetch("/api/storefront/products", { cache: "no-store", signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error("商品狀態讀取失敗");
-      const payload = (await response.json()) as {
-        products?: StorefrontProduct[];
-      };
-      const latestById = new Map(
-        (payload.products ?? []).map((product) => [product.id, product])
-      );
-
-      return cartItems.filter((item) => {
+      const payload = (await response.json()) as { products?: StorefrontProduct[] };
+      if (!Array.isArray(payload.products)) throw new Error("商品資料格式無效");
+      const latestById = new Map(payload.products.map(product => [product.id, product]));
+      const unavailable = cartItems.filter(item => {
         const latest = latestById.get(item.product.id);
-        return !latest || isCartDisabled(latest);
+        return !latest || latest.status !== "active" || isCartDisabled(latest) || getEstimatedUnitPrice(latest) <= 0;
       });
+      const changed = cartItems.some(item => {
+        const latest = latestById.get(item.product.id);
+        return !!latest && getEstimatedUnitPrice(latest) !== getEstimatedUnitPrice(item.product);
+      });
+      setProducts(payload.products);
+      if (changed || unavailable.length) {
+        setCartItems(current => current.filter(item => !unavailable.some(bad => bad.product.id === item.product.id)).map(item => ({ ...item, product: latestById.get(item.product.id) ?? item.product })));
+      }
+      return { unavailable, changed, failed: false };
     } catch {
-      return cartItems.filter((item) => {
-        const current = products.find((product) => product.id === item.product.id);
-        return !current || isCartDisabled(current);
-      });
+      return { unavailable: [] as CartItem[], changed: false, failed: true };
     }
   }
 
@@ -6146,6 +5757,7 @@ const sevenSequenceGuideV377 = [
         "/api/storefront/bundle-offers",
         {
           cache: "no-store",
+          signal: AbortSignal.timeout(15000),
         }
       );
 
@@ -6159,6 +5771,7 @@ const sevenSequenceGuideV377 = [
         bundleOffers?: StorefrontBundleOffer[];
       };
 
+      if (!Array.isArray(payload.bundleOffers)) throw new Error("組合優惠資料格式無效");
       const latestById = new Map(
         (payload.bundleOffers ?? []).map(
           (offer) => [offer.id, offer]
@@ -6192,13 +5805,19 @@ const sevenSequenceGuideV377 = [
         if (
           !plan ||
           typeof latestPrice !== "number" ||
-          !Number.isFinite(latestPrice) ||
-          latestPrice <= 0
+          !Number.isSafeInteger(latestPrice) ||
+          latestPrice <= 0 || latestPrice > 2147483647
         ) {
           invalidNames.push(cartItem.name);
           return;
         }
 
+
+        const expectedGifts = readBundlePlanGifts(plan);
+        if (expectedGifts === null) {
+          invalidNames.push(cartItem.name);
+          return;
+        }
 
         if (offer.bundleType === "fixed_bundle") {
           const fixedItems =
@@ -6227,10 +5846,8 @@ const sevenSequenceGuideV377 = [
             supportedItems.some(
               (item) =>
                 !["active", "inactive"].includes(item.product.status) ||
-                !Number.isFinite(
-                  item.quantity
-                ) ||
-                item.quantity <= 0
+                !Number.isSafeInteger(item.quantity) ||
+                item.quantity <= 0 || item.quantity > 99
             )
           ) {
             invalidNames.push(
@@ -6332,6 +5949,7 @@ const sevenSequenceGuideV377 = [
                 offer.cardPriceText,
               selections:
                 expectedSelections,
+              gifts: expectedGifts,
             };
 
           const itemChanged =
@@ -6350,7 +5968,7 @@ const sevenSequenceGuideV377 = [
             ) !==
               JSON.stringify(
                 refreshedItem.selections
-              );
+              ) || JSON.stringify(cartItem.gifts ?? []) !== JSON.stringify(expectedGifts);
 
           if (itemChanged) {
             changed = true;
@@ -6385,17 +6003,10 @@ const sevenSequenceGuideV377 = [
             return;
           }
 
-          const requiredQuantity =
-            Math.max(
-              0,
-              Math.floor(
-                plan.requiredQuantity ??
-                  0
-              )
-            );
+          const requiredQuantity = plan.requiredQuantity ?? 0;
 
           if (
-            requiredQuantity <= 0 ||
+            !Number.isSafeInteger(requiredQuantity) || requiredQuantity > 99 || requiredQuantity <= 0 ||
             (
               !offer.allowSameProduct &&
               requiredQuantity >
@@ -6428,11 +6039,8 @@ const sevenSequenceGuideV377 = [
                 !optionByProductId.has(
                   selection.productId
                 ) ||
-                !Number.isFinite(
-                  selection.quantity
-                ) ||
-                selection.quantity <=
-                  0 ||
+                !Number.isSafeInteger(selection.quantity) ||
+                selection.quantity <= 0 || selection.quantity > 99 ||
                 (
                   !offer.allowSameProduct &&
                   selection.quantity >
@@ -6515,45 +6123,6 @@ const sevenSequenceGuideV377 = [
                   b.productId
               );
 
-          const expectedGifts:
-            BundleCartGift[] =
-            (plan.gifts ?? [])
-              .filter(
-                (gift) =>
-                  typeof gift.name ===
-                    "string" &&
-                  gift.name.trim() &&
-                  Number.isFinite(
-                    gift.quantity
-                  ) &&
-                  gift.quantity > 0 &&
-                  typeof gift.unitLabel ===
-                    "string" &&
-                  gift.unitLabel.trim()
-              )
-              .map((gift) => ({
-                productId:
-                  typeof gift.productId ===
-                    "number" &&
-                  Number.isInteger(
-                    gift.productId
-                  ) &&
-                  gift.productId > 0
-                    ? gift.productId
-                    : undefined,
-                name:
-                  gift.name.trim(),
-                quantity:
-                  Math.max(
-                    1,
-                    Math.floor(
-                      gift.quantity
-                    )
-                  ),
-                unitLabel:
-                  gift.unitLabel.trim(),
-              }));
-
           const refreshedItem:
             BundleCartItem = {
             ...cartItem,
@@ -6622,6 +6191,7 @@ const sevenSequenceGuideV377 = [
         );
 
         if (
+          offer.items.length !== 2 ||
           buyItems.length !== 1 ||
           freeItems.length !== 1
         ) {
@@ -6640,19 +6210,12 @@ const sevenSequenceGuideV377 = [
           return;
         }
 
-        const expectedBuyQuantity = Math.max(
-          1,
-          plan.buyQuantity ??
-            buyItem.quantity ??
-            1
-        );
-
-        const expectedFreeQuantity = Math.max(
-          1,
-          plan.freeQuantity ??
-            freeItem.quantity ??
-            1
-        );
+        const expectedBuyQuantity = plan.buyQuantity ?? buyItem.quantity;
+        const expectedFreeQuantity = plan.freeQuantity ?? freeItem.quantity;
+        if (![expectedBuyQuantity, expectedFreeQuantity].every(quantity => Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= 99)) {
+          invalidNames.push(cartItem.name);
+          return;
+        }
 
         const buySelection =
           cartItem.selections.find(
@@ -6718,6 +6281,7 @@ const sevenSequenceGuideV377 = [
               offer.cardPriceText,
             selections:
               refreshedSelections,
+            gifts: expectedGifts,
           };
 
         const itemChanged =
@@ -6736,7 +6300,7 @@ const sevenSequenceGuideV377 = [
           ) !==
             JSON.stringify(
               refreshedItem.selections
-            );
+            ) || JSON.stringify(cartItem.gifts ?? []) !== JSON.stringify(expectedGifts);
 
         if (itemChanged) {
           changed = true;
@@ -6768,6 +6332,18 @@ const sevenSequenceGuideV377 = [
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (orderSubmissionLock.current) return;
+    orderSubmissionLock.current = true;
+    setIsSubmitting(true);
+    try {
+      await submitOrderOnce();
+    } finally {
+      orderSubmissionLock.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  async function submitOrderOnce() {
 
     // V4 Sandbox Order Guard
     if (process.env.NEXT_PUBLIC_JOURDENESS_DEV_SANDBOX === "true") {
@@ -6785,7 +6361,13 @@ const sevenSequenceGuideV377 = [
       return;
     }
 
-    const unavailableItems = await findUnavailableCartItems();
+    const retailValidation = await findUnavailableCartItems();
+    if (retailValidation.failed || retailValidation.changed) {
+      setSubmitStatus("error");
+      setSubmitMessage(retailValidation.failed ? "目前無法確認商品最新狀態，請稍後再試。" : "商品價格或購買資格已更新，請重新確認購物車後再送出訂單。");
+      return;
+    }
+    const unavailableItems = retailValidation.unavailable;
     if (unavailableItems.length > 0) {
       setCartItems((current) =>
         current.filter(
@@ -6845,9 +6427,9 @@ const sevenSequenceGuideV377 = [
       return;
     }
 
-    if (!lineProfile && !customer.lineId.trim() && !customer.phone.trim()) {
+    if (!customer.lineId.trim() && !customer.phone.trim()) {
       setSubmitStatus("error");
-      setSubmitMessage("請填寫 LINE ID 或電話，或先綁定 LINE 帳號。");
+      setSubmitMessage("請填寫 LINE ID 或電話。");
       return;
     }
 
@@ -6879,10 +6461,10 @@ const sevenSequenceGuideV377 = [
             customer.lineId.trim(),
 
           lineUserId:
-            lineProfile?.userId ?? "",
+            "",
 
           lineDisplayName:
-            lineProfile?.displayName ?? "",
+            "",
 
           phone:
             customer.phone.trim(),
@@ -6916,11 +6498,7 @@ const sevenSequenceGuideV377 = [
               quantity:
                 item.quantity,
 
-              unitPrice:
-                Number(
-                  getCartItemDisplayPrice(item)
-                    .replace(/[^\d]/g, "")
-                ) || 0,
+              unitPrice: getCartItemUnitPrice(item),
 
               detail: {
                 category:
@@ -6965,13 +6543,30 @@ const sevenSequenceGuideV377 = [
       });
 
       if (!orderResponse.ok) {
-        throw new Error("訂單建立失敗");
+        const failure = await orderResponse.json().catch(() => null);
+        setSubmitStatus("error");
+        setSubmitMessage(failure?.code === "PRICE_CHANGED" || failure?.code === "UNAVAILABLE" || failure?.code === "INVALID_ORDER"
+          ? String(failure.error || "請重新確認購物車。")
+          : "訂單建立失敗，請稍後再試。");
+        return;
       }
 
 
 
 
-      window.localStorage.removeItem(CART_STORAGE_KEY);
+      // A successful HTTP response must not become a failed order due to local storage.
+      setLatestOrderSnapshot(null);
+      setOrderSnapshotSaved(false);
+      try {
+        const receipt = await orderResponse.json();
+        const images: Record<string, string | undefined> = {};
+        for (const item of cartItems) images[`product:${item.product.id}`] = getPrimaryImage(item.product);
+        for (const item of bundleCartItems) images[`bundle:${item.bundleOfferId}`] = item.image;
+        const snapshot = makeOrderSnapshot(receipt.order, orderNumber, images);
+        setLatestOrderSnapshot(snapshot);
+        setOrderSnapshotSaved(saveOrderSnapshot(snapshot));
+      } catch { /* Keep the confirmed order number; never invent receipt details. */ }
+      try { window.localStorage.removeItem(CART_STORAGE_KEY); } catch { /* Order already created. */ }
       setSubmitStatus("success");
       setSubmitMessage("");
       setCartItems([]);
@@ -7043,6 +6638,17 @@ const sevenSequenceGuideV377 = [
       !(isAdminMode && isAdminEditMode)
     ) {
       return null;
+    }
+
+    if (actionProduct && actionProduct.salesMode !== "retail") {
+      item = {
+        ...item,
+        title: actionProduct.name,
+        subtitle: "",
+        image: actionProduct.image,
+        priceLine: "",
+        promoLine: "SPA COLLECTION",
+      };
     }
 
     const handleAction = () => {
@@ -7134,6 +6740,25 @@ const sevenSequenceGuideV377 = [
           </div>
         </div>
       </article>
+    );
+  }
+
+  if (!catalogReady || !hasRestoredSavedDraft) {
+    const failed = productLoadStatus === "error" || bundleLoadStatus === "error";
+    return (
+      <main className={`site-shell ${luxuryHome.shell}`} style={{ display: "grid", placeItems: "center", padding: 20, boxSizing: "border-box" }}>
+        <section aria-busy={!failed} style={{ width: "100%", maxWidth: 420, boxSizing: "border-box", padding: 24, borderRadius: 12, background: "#FFFCF7", color: "#4B3026", textAlign: "center", border: "1px solid #E5D9C7" }}>
+          <h2>佐登妮絲城堡</h2>
+          <p role={failed ? "alert" : "status"}>{failed ? "商品資料暫時無法載入" : "正在準備商品資料"}</p>
+          {failed ? (
+            <button type="button" onClick={() => { setProductLoadStatus("loading"); setBundleLoadStatus("loading"); setCatalogRetry(n => n + 1); }} style={{ minHeight: 48, width: "100%", background: "#4B3026", color: "#FFFFFF", border: 0, borderRadius: 6, fontSize: 15 }}>重新載入</button>
+          ) : (
+            <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 12 }}>
+              {[1, 2, 3, 4].map(n => <div key={n} style={{ display: "grid", gap: 8 }}><div style={{ aspectRatio: "750 / 795", background: "#F4EBDE", borderRadius: 8 }}/><div style={{ height: 10, background: "#F4EBDE", borderRadius: 4 }}/><div style={{ height: 32, background: "#F4EBDE", borderRadius: 4 }}/></div>)}
+            </div>
+          )}
+        </section>
+      </main>
     );
   }
 
@@ -7493,10 +7118,11 @@ const sevenSequenceGuideV377 = [
             onClick={() => {
               setIsSearchOpen(false);
               setIsCollectionOpen(false);
+              setAccountInitialOrder("");
               setIsProfileOpen((current) => !current);
             }}
-            aria-label="個人資料"
-            title="個人資料"
+            aria-label="我的帳戶"
+            title="我的帳戶"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="8" r="3.4" />
@@ -7850,7 +7476,7 @@ const sevenSequenceGuideV377 = [
                         </div>
 
                         <div className="search-result-price">
-                          <strong>{displayPrice(product)}</strong>
+                          <strong>{product.salesMode === "retail" ? displayPrice(product) : "SPA COLLECTION"}</strong>
                           {hasKnownOriginalPrice(product) && (
                             <span>{displayOriginalPrice(product)}</span>
                           )}
@@ -7858,16 +7484,16 @@ const sevenSequenceGuideV377 = [
 
                         <div className="search-result-actions">
                           <button type="button" onClick={() => openProductDetail(product)}>
-                            查看
+                            {product.salesMode === "retail" ? "查看" : "查看商品詳情"}
                           </button>
-                          <button
+                          {product.salesMode === "retail" && <button
                             type="button"
                             className="primary"
                             onClick={() => addToCart(product)}
                             disabled={isCartDisabled(product)}
                           >
                             {isComingSoon(product) ? "新品預告" : isSoldOut(product) ? "補貨中" : hasInquiryPrice(product) ? "詢問" : "加入"}
-                          </button>
+                          </button>}
                         </div>
                       </div>
                     </article>
@@ -7890,97 +7516,20 @@ const sevenSequenceGuideV377 = [
         </section>
       )}
 
-      {isProfileOpen && (
-        <div
-          className="profile-modal-backdrop-v321"
-          role="presentation"
-          onMouseDown={() => setIsProfileOpen(false)}
-        >
-          <section
-            className="profile-modal-v321"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="profile-modal-title-v321"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className="profile-modal-head-v321">
-              <div>
-                <h2 id="profile-modal-title-v321">個人資料</h2>
-              </div>
-              <button
-                type="button"
-                className="profile-modal-close-v321"
-                onClick={() => setIsProfileOpen(false)}
-                aria-label="關閉個人資料"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="profile-card-v320">
-              <div className="profile-summary-v320">
-                {lineProfile?.pictureUrl ? (
-                  <img src={lineProfile.pictureUrl} alt={lineProfile.displayName} />
-                ) : (
-                  <div className="profile-avatar-v320" aria-hidden="true">
-                    <svg viewBox="0 0 24 24">
-                      <circle cx="12" cy="8" r="3.4" />
-                      <path d="M5.5 20c.5-4.2 2.7-6.3 6.5-6.3s6 2.1 6.5 6.3" />
-                    </svg>
-                  </div>
-                )}
-                <div>
-                  <span>LINE 身分</span>
-                  <strong>{lineProfile ? lineProfile.displayName : "尚未綁定 LINE"}</strong>
-                  <p>{lineProfile ? "已綁定 LINE，結帳時會一併帶入 LINE 身分。" : "綁定後可讓小幫手更快確認你的訂購資料。"}</p>
-                </div>
-                {!lineProfile && (
-                  <button type="button" onClick={startLineBinding} disabled={lineBindingStatus === "loading" || !LINE_LIFF_ID}>
-                    {lineBindingStatus === "loading" ? "綁定中" : "綁定 LINE"}
-                  </button>
-                )}
-              </div>
-
-              {lineBindingMessage ? <p className="profile-binding-message-v320">{lineBindingMessage}</p> : null}
-
-              <div className="profile-form-grid-v320">
-                {lastSubmittedOrderNumber ? (
-                  <label className="profile-field-full-v320">
-                    最近訂單編號
-                    <input
-                      value={lastSubmittedOrderNumber}
-                      readOnly
-                      aria-label="最近訂單編號"
-                      title="最近一次成功送出的訂單編號"
-                    />
-                  </label>
-                ) : null}
-                <label>
-                  姓名
-                  <input value={customer.customerName} onChange={(event) => setCustomer({ ...customer, customerName: event.target.value })} placeholder="請輸入姓名" />
-                </label>
-                <label>
-                  LINE ID（選填）
-                  <input value={customer.lineId} onChange={(event) => setCustomer({ ...customer, lineId: event.target.value })} placeholder="未綁定 LINE 時可填寫" />
-                </label>
-                <label>
-                  電話
-                  <input value={customer.phone} onChange={(event) => setCustomer({ ...customer, phone: event.target.value })} placeholder="請輸入電話" />
-                </label>
-                <label className="profile-field-full-v320">
-                  宅配地址
-                  <input value={customer.address} onChange={(event) => setCustomer({ ...customer, address: event.target.value })} placeholder="請輸入宅配地址" />
-                </label>
-              </div>
-
-              <div className="profile-actions-v320">
-                <span>資料會保存在此裝置，下次購物可直接使用。</span>
-                <button type="button" onClick={() => setIsProfileOpen(false)}>完成</button>
-              </div>
-            </div>
-          </section>
-        </div>
-      )}
+      {isProfileOpen && <V4Account
+        initialOrderNumber={accountInitialOrder}
+        customer={customer}
+        onChange={(patch) => setCustomer((current) => ({ ...current, ...patch }))}
+        latestSnapshot={latestOrderSnapshot}
+        latestNumber={lastSubmittedOrderNumber}
+        onClearLatest={() => {
+          try { window.localStorage.removeItem(LAST_ORDER_NUMBER_STORAGE_KEY); } catch { /* Storage unavailable. */ }
+          setLatestOrderSnapshot(null);
+          setOrderSnapshotSaved(false);
+          setLastSubmittedOrderNumber("");
+        }}
+        onClose={() => setIsProfileOpen(false)}
+      />}
 
       {isCollectionOpen && (
         <section
@@ -9182,7 +8731,7 @@ const sevenSequenceGuideV377 = [
                                   <span>{item.quantity}</span>
                                   <button
                                     type="button"
-                                    onClick={() => updateCartQuantity(item.cartKey, item.quantity + 1)}
+                                    onClick={() => updateCartQuantity(item.cartKey, Math.min(item.quantity + 1, 99))}
                                     aria-label="增加數量"
                                   >
                                     ＋
@@ -9255,7 +8804,7 @@ const sevenSequenceGuideV377 = [
                                           index
                                         }
                                       >
-                                        贈：{gift.name} × {gift.quantity}
+                                        贈：{gift.name} × {gift.quantity * item.quantity}
                                         {gift.unitLabel}
                                       </span>
                                     ))}
@@ -9288,7 +8837,7 @@ const sevenSequenceGuideV377 = [
                                     onClick={() =>
                                       updateBundleCartQuantity(
                                         item.cartKey,
-                                        item.quantity + 1
+                                        Math.min(item.quantity + 1, 99)
                                       )
                                     }
                                     aria-label="增加數量"
@@ -9414,28 +8963,6 @@ const sevenSequenceGuideV377 = [
                         <h3>宅配資料</h3>
                       </div>
 
-                      <div className="line-bind-card-v25313">
-                        <div>
-                          <span>LINE 帳號</span>
-                          {lineProfile ? (
-                            <strong>已綁定：{lineProfile.displayName}</strong>
-                          ) : (
-                            <strong>資料會保存在此裝置</strong>
-                          )}
-                          {lineBindingMessage ? <em>{lineBindingMessage}</em> : null}
-                        </div>
-                        {lineProfile ? (
-                          <small>送出時會帶入 LINE 身分</small>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={startLineBinding}
-                            disabled={lineBindingStatus === "loading" || !LINE_LIFF_ID}
-                          >
-                            {lineBindingStatus === "loading" ? "綁定中" : "綁定 LINE"}
-                          </button>
-                        )}
-                      </div>
 
                       <div className="checkout-field-grid">
                         <label>
@@ -9452,7 +8979,7 @@ const sevenSequenceGuideV377 = [
                           <input
                             value={customer.lineId}
                             onChange={(event) => setCustomer({ ...customer, lineId: event.target.value })}
-                            placeholder="未綁定 LINE 時可填寫"
+                            placeholder="請輸入 LINE ID（選填）"
                           />
                         </label>
 
@@ -9615,7 +9142,7 @@ const sevenSequenceGuideV377 = [
               </div>
 
 
-              <section className="detail-price-hero-v273" aria-label="價格與加入購物車">
+              {selectedDetailProduct.salesMode === "retail" ? (<section className="detail-price-hero-v273" aria-label="價格與加入購物車">
                 <div>
                   {!displayPrice(selectedDetailProduct).trim().startsWith(getPriceModeLabel(selectedDetailProduct).trim()) && (
                     <p>{getPriceModeLabel(selectedDetailProduct)}</p>
@@ -9649,9 +9176,17 @@ const sevenSequenceGuideV377 = [
                   </button>
                 </div>
               </section>
+              ) : (
+                <section className="detail-info-block" aria-label="SPA 商品展示">
+                  <p style={{color:"var(--luxury-gold-dark)",fontWeight:600}}>SPA COLLECTION</p>
+                  <p>專業保養系列</p>
+                </section>
+              )}
+
 
               <V4ProductInfo
                 id={selectedDetailProduct.id}
+                displayOnly={selectedDetailProduct.salesMode !== "retail"}
                 spec={getSpecText(selectedDetailProduct)}
                 expiry={getExpiryNote(selectedDetailProduct) || ""}
                 expiring={Boolean(isExpiringDeal(selectedDetailProduct))}
@@ -9685,7 +9220,7 @@ const sevenSequenceGuideV377 = [
                         )}
                       </div>
                       <strong>{getCardName(item)}</strong>
-                      <p>{displayPrice(item)}</p>
+                      <p>{item.salesMode === "retail" ? displayPrice(item) : "SPA COLLECTION"}</p>
                     </button>
                   ))}
                 </div>
@@ -9831,7 +9366,7 @@ const sevenSequenceGuideV377 = [
                           </div>
 
                           <strong>{getCardName(item)}</strong>
-                          <p>{displayPrice(item)}</p>
+                          <p>{item.salesMode === "retail" ? displayPrice(item) : "SPA COLLECTION"}</p>
                         </button>
                       )
                     )}
@@ -9844,82 +9379,20 @@ const sevenSequenceGuideV377 = [
         </section>
       )}
 
-      {isSuccessOpen && (
-        <section
-          className="success-backdrop"
-          aria-label="訂單已建立"
-        >
-          <div className="success-modal success-modal-v390">
-            <div className="success-icon">✓</div>
-
-            <h2>訂單已建立</h2>
-
-            <div className="success-lead-v390">
-              <strong>
-                再完成最後一步，即可完成訂購
-              </strong>
-              <span>
-                請前往 LINE 與小幫手確認庫存、效期、訂單金額與付款資訊。
-              </span>
-            </div>
-
-            <div className="success-order-number-v390">
-              <span>您的訂單編號</span>
-              <strong>
-                {lastSubmittedOrderNumber || "訂單建立完成"}
-              </strong>
-              <small>
-                點下方 LINE 按鈕時，會自動複製訂單編號
-              </small>
-            </div>
-
-            <div className="success-checklist">
-              <p>
-                LINE 小幫手會確認：庫存、效期、訂單金額與付款資訊。
-              </p>
-              <p>
-                進入 LINE 後直接貼上訂單編號，即可快速查詢。
-              </p>
-              <p>
-                LINE 小幫手：@chateau-buy
-              </p>
-            </div>
-
-            <div className="success-actions">
-              <a
-                className="success-line-button"
-                href={lineOfficialUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={handleSuccessLineClick}
-              >
-                前往 LINE 完成訂單確認
-              </a>
-
-              {successLineMessage && (
-                <p
-                  className="success-line-message-v390"
-                  role="status"
-                >
-                  {successLineMessage}
-                </p>
-              )}
-
-              <p className="success-persistence-v390">
-                訂單資料已成功送出，此畫面不會自動關閉。
-              </p>
-
-              <button
-                type="button"
-                className="success-continue-button"
-                onClick={closeSuccessModal}
-              >
-                繼續逛商品
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
+      {isSuccessOpen && <V4OrderSuccess
+        snapshot={latestOrderSnapshot}
+        saved={orderSnapshotSaved}
+        orderNumber={lastSubmittedOrderNumber}
+        lineUrl={lineOfficialUrl}
+        onClose={closeSuccessModal}
+        onOpenOrders={() => {
+          closeSuccessModal();
+          setAccountInitialOrder(lastSubmittedOrderNumber);
+          setIsProfileOpen(true);
+        }}
+        onLineClick={handleSuccessLineClick}
+        lineMessage={successLineMessage}
+      />}
       <section className="line-confirm-section-v244" aria-label="LINE 訂單確認">
         <div className="line-confirm-card-v244">
           <div className="line-confirm-copy-v244">

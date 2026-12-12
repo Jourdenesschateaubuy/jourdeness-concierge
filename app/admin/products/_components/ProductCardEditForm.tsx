@@ -1,4 +1,7 @@
 "use client";
+import SalesModeField from "./SalesModeField";
+import SpaPublicCopyWarning from "./SpaPublicCopyWarning";
+import type { ProductSalesMode } from "../../../../lib/product-sales-mode";
 import V4PreviewWorkspace from "../../_components/V4PreviewWorkspace";
 import V4CardDraft from "./V4CardDraft";
 
@@ -26,7 +29,6 @@ type Props = {
   product: DatabaseProduct;
   action: (formData: FormData) => void | Promise<void>;
   initialTab?: Tab;
-  returnTo?: string;
   catalogCategories: CatalogCategory[];
   catalogSeries: CatalogSeries[];
   initialCategoryIds: number[];
@@ -216,12 +218,12 @@ function defaultUsageText(product: DatabaseProduct) {
 export default function ProductCardEditForm({
   product,
   initialTab = "card",
-  returnTo,
   catalogCategories,
   catalogSeries,
   initialCategoryIds,
 }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [salesMode, setSalesMode] = useState<ProductSalesMode>(product.salesMode);
   const [imageUploading, setImageUploading] = useState(false);
 
   const [primaryImage, setPrimaryImage] = useState(
@@ -349,7 +351,6 @@ return (
     <form action={updateProductEditorAction} className={styles.form}>
       <input type="hidden" name="id" value={product.id} />
       <input type="hidden" name="editorTab" value={tab} />
-      <input type="hidden" name="returnTo" value={returnTo ?? ""} />
       <input type="hidden" name="category" value={category} />
 
       {/* 不顯示，但保留原資料 */}
@@ -677,6 +678,7 @@ return (
               />
             </label>
 
+            <SalesModeField value={salesMode} onChange={setSalesMode} />
             <label className={styles.priceToggle}>
               <span>
                 <input
@@ -692,13 +694,13 @@ return (
                     }
                   }}
                 />
-                顯示原價
+                {salesMode === "retail" ? "顯示原價" : "設定內部原價"}
               </span>
             </label>
 
             <div className={styles.twoColumns}>
               <label>
-                <span>原價（NT$）</span>
+                <span>{salesMode === "retail" ? "原價（NT$）" : "內部原價（NT$）"}</span>
                 <input
                   name="originalPrice"
                   value={showOriginalPrice ? originalPrice : ""}
@@ -720,10 +722,10 @@ return (
 
               {(
                 <label>
-                  <span>售價／前台顯示文字</span>
+                  <span>{salesMode === "retail" ? "售價／前台顯示文字" : "內部優惠價（NT$）"}</span>
                   <input
                     name="price"
-                    required
+                    required={salesMode === "retail"}
                     value={price}
                     onChange={(event) =>
                       setPrice(event.target.value)
@@ -1181,15 +1183,17 @@ return (
         onSelect={addGalleryImage}
       />
 
+      <SpaPublicCopyWarning mode={salesMode} refreshKey={tab} />
       <aside className={styles.workspacePreview}>
         <V4PreviewWorkspace>
           {tab === "detail" ? <V4DetailDraft
+            displayOnly={salesMode !== "retail"}
             id={product.id} name={name} image={primaryImage} gallery={gallery} status={status}
             originalPrice={showOriginalPrice ? originalPrice : ""} price={price} priceNote={priceNote}
             spec={spec} expiry={expiryNote} expiring={false} expiryPrimary={expiryNote}
             intro={intro || product.description || ""} features={features} suitableFor={suitableFor}
             expandedInfo={expandedInfo} usage={usage} category={category}
-          /> : <V4CardDraft name={name} image={primaryImage} status={status}
+          /> : <V4CardDraft displayOnly={salesMode !== "retail"} name={name} image={primaryImage} status={status}
             price={price ? formatSellingPricePreview(price, category) : ""}
             originalPrice={showOriginalPrice && originalPrice ? formatOriginalPricePreview(originalPrice) : undefined} />}
       </V4PreviewWorkspace>
@@ -1199,11 +1203,7 @@ return (
 
         <SaveChangesButton
           imageUploading={imageUploading}
-          label={
-            returnTo === "/admin/products/health"
-              ? "儲存並重新健檢"
-              : "儲存變更"
-          }
+          label="儲存變更"
         />
       </div>
     </form>

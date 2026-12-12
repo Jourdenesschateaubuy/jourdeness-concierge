@@ -1,4 +1,6 @@
 "use client";
+import SpaPublicCopyWarning from "../products/_components/SpaPublicCopyWarning";
+import { readProductSalesMode, type ProductSalesMode } from "../../../lib/product-sales-mode";
 
 import {
   useEffect,
@@ -18,6 +20,7 @@ type ExpandedInfoItem = {
 };
 
 type StudioProduct = {
+  salesMode?: ProductSalesMode;
   id: number;
   displayCode?: string;
   name: string;
@@ -602,7 +605,7 @@ export default function ProductDetailStudioEditor({
         <label className={styles.field}>
           <span>商品完整名稱</span>
           <input
-            value={form.name}
+            name="name" value={form.name}
             onChange={(event) =>
               updateField(
                 "name",
@@ -616,7 +619,7 @@ export default function ProductDetailStudioEditor({
         <label className={styles.field}>
           <span>容量／規格</span>
           <input
-            value={form.spec}
+            name="spec" value={form.spec}
             onChange={(event) =>
               updateField(
                 "spec",
@@ -631,7 +634,7 @@ export default function ProductDetailStudioEditor({
         <label className={styles.field}>
           <span>商品簡短說明</span>
           <textarea
-            value={form.description}
+            name="description" value={form.description}
             onChange={(event) =>
               updateField(
                 "description",
@@ -651,8 +654,8 @@ export default function ProductDetailStudioEditor({
         <div className={styles.sectionTitleRow}>
           <span className={styles.sectionStep}>3</span>
           <div>
-            <h3>價格與購買區</h3>
-            <p>對應右側價格資訊與加入購物車按鈕。</p>
+            <h3>{product?.salesMode === "retail" ? "價格與購買區" : "內部價格（不公開）"}</h3>
+            <p>{product?.salesMode === "retail" ? "對應右側價格資訊與加入購物車按鈕。" : "SPA 商品不公開價格，也不提供購買功能。"}</p>
           </div>
         </div>
 
@@ -697,7 +700,7 @@ export default function ProductDetailStudioEditor({
         <label className={styles.field}>
           <span>商品完整介紹</span>
           <textarea
-            value={form.intro}
+            name="intro" value={form.intro}
             onChange={(event) =>
               updateField(
                 "intro",
@@ -712,7 +715,7 @@ export default function ProductDetailStudioEditor({
         <label className={styles.field}>
           <span>效期說明</span>
           <textarea
-            value={form.expiryNote}
+            name="expiryNote" value={form.expiryNote}
             onChange={(event) =>
               updateField(
                 "expiryNote",
@@ -738,7 +741,7 @@ export default function ProductDetailStudioEditor({
         <label className={styles.field}>
           <span>商品特色（每一行一項）</span>
           <textarea
-            value={listToText(form.features)}
+            name="features" value={listToText(form.features)}
             onChange={(event) =>
               updateField(
                 "features",
@@ -798,7 +801,7 @@ export default function ProductDetailStudioEditor({
                   <label className={styles.field}>
                     <span>標題</span>
                     <input
-                      value={item.title}
+                      name="expandedInfoTitle" value={item.title}
                       onChange={(event) =>
                         updateExpandedInfo(
                           index,
@@ -814,7 +817,7 @@ export default function ProductDetailStudioEditor({
                   <label className={styles.field}>
                     <span>內容</span>
                     <textarea
-                      value={item.content}
+                      name="expandedInfoContent" value={item.content}
                       onChange={(event) =>
                         updateExpandedInfo(
                           index,
@@ -849,7 +852,7 @@ export default function ProductDetailStudioEditor({
         <label className={styles.field}>
           <span>適合需求（每一行一項）</span>
           <textarea
-            value={listToText(form.suitableFor)}
+            name="suitableFor" value={listToText(form.suitableFor)}
             onChange={(event) =>
               updateField(
                 "suitableFor",
@@ -877,7 +880,7 @@ export default function ProductDetailStudioEditor({
         <label className={styles.field}>
           <span>使用方式</span>
           <textarea
-            value={form.usage}
+            name="usage" value={form.usage}
             onChange={(event) =>
               updateField(
                 "usage",
@@ -902,7 +905,7 @@ export default function ProductDetailStudioEditor({
         <label className={styles.field}>
           <span>注意事項</span>
           <textarea
-            value={form.notice}
+            name="notice" value={form.notice}
             onChange={(event) =>
               updateField(
                 "notice",
@@ -915,6 +918,7 @@ export default function ProductDetailStudioEditor({
         </label>
       </section>
 
+      <SpaPublicCopyWarning mode={readProductSalesMode(product?.salesMode)} />
       {error ? (
         <p className={styles.errorMessage}>
           {error}

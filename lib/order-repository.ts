@@ -2,6 +2,7 @@ import {
   dbQuery,
   withDbClient,
 } from "./db";
+import { validateAndPriceOrder } from "./order-pricing";
 
 export type OrderItemInput = {
   itemType?: "product" | "bundle";
@@ -47,13 +48,9 @@ export async function createOrder(
     await client.query("BEGIN");
 
     try {
-      const totalAmount =
-        Number.isFinite(input.totalAmount)
-          ? Math.max(
-              0,
-              Math.round(input.totalAmount ?? 0)
-            )
-          : 0;
+      const { items, totalAmount } = await validateAndPriceOrder(
+        client, input.items, input.totalAmount
+      );
 
       const orderResult =
         await client.query(
@@ -106,7 +103,7 @@ export async function createOrder(
 
       const order = orderResult.rows[0];
 
-      for (const item of input.items) {
+      for (const item of items) {
         await client.query(
           `
             INSERT INTO order_items (
@@ -138,7 +135,7 @@ export async function createOrder(
 
       await client.query("COMMIT");
 
-      return order;
+      return { ...order, items };
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;

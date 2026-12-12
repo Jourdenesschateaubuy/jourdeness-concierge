@@ -1,4 +1,4 @@
-﻿export type HeroSlot = "primary" | "secondary";
+export type HeroSlot = "primary" | "secondary";
 
 export type SiteStudioHero = {
   slot: HeroSlot;
@@ -130,8 +130,8 @@ export const DEFAULT_SITE_STUDIO_CONFIG: SiteStudioConfig = {
       image: "/api/studio/media/128/file",
       title: "龍血玻尿酸保濕精華液",
       subtitle: "300mL・人氣保濕明星商品",
-      priceLine: "$1,980",
-      promoLine: "買一送一",
+      priceLine: "",
+      promoLine: "",
       buttonLabel: "查看商品",
       layout: "wide",
       imageSpec: "750 × 500 px",
@@ -147,8 +147,8 @@ export const DEFAULT_SITE_STUDIO_CONFIG: SiteStudioConfig = {
       image: "/api/studio/media/129/file",
       title: "龍血求麗頭皮修護洗髮精",
       subtitle: "500mL・頭皮清潔修護",
-      priceLine: "單瓶 $590",
-      promoLine: "任選 3 瓶 $1,100",
+      priceLine: "",
+      promoLine: "",
       buttonLabel: "選擇搭配",
       layout: "portrait",
       imageSpec: "640 × 800 px",
@@ -164,8 +164,8 @@ export const DEFAULT_SITE_STUDIO_CONFIG: SiteStudioConfig = {
       image: "/api/studio/media/130/file",
       title: "龍血求麗潤澤修護沐浴乳",
       subtitle: "500mL・潤澤潔淨肌膚",
-      priceLine: "單瓶 $590",
-      promoLine: "任選 3 瓶 $1,100",
+      priceLine: "",
+      promoLine: "",
       buttonLabel: "選擇搭配",
       layout: "portrait",
       imageSpec: "640 × 800 px",
@@ -181,8 +181,8 @@ export const DEFAULT_SITE_STUDIO_CONFIG: SiteStudioConfig = {
       image: "/api/studio/media/131/file",
       title: "龍血求麗精華液",
       subtitle: "30mL＋肌可佳膠原蛋白彈潤原液 30mL",
-      priceLine: "限定組合",
-      promoLine: "$1,290",
+      priceLine: "",
+      promoLine: "",
       buttonLabel: "查看組合",
       layout: "wide-compact",
       imageSpec: "750 × 420 px",
@@ -198,8 +198,8 @@ export const DEFAULT_SITE_STUDIO_CONFIG: SiteStudioConfig = {
       image: "/api/studio/media/132/file",
       title: "人氣面膜雙選",
       subtitle: "爆水保濕 × 美白透亮",
-      priceLine: "單桶 $599",
-      promoLine: "任選 2 桶 $1,100｜任選 5 桶 $2,750",
+      priceLine: "",
+      promoLine: "",
       buttonLabel: "選擇搭配",
       layout: "portrait",
       imageSpec: "640 × 800 px",
@@ -215,8 +215,8 @@ export const DEFAULT_SITE_STUDIO_CONFIG: SiteStudioConfig = {
       image: "/api/studio/media/133/file",
       title: "人氣益生菌雙選",
       subtitle: "BC-CA 加鈣 × 蔓越莓益生菌",
-      priceLine: "加鈣 $800｜蔓越莓 $990",
-      promoLine: "任選 3 盒 $1,600",
+      priceLine: "",
+      promoLine: "",
       buttonLabel: "選擇搭配",
       layout: "portrait",
       imageSpec: "640 × 800 px",
@@ -550,9 +550,10 @@ function normalizeCustomSection(
 }
 
 export function normalizeSiteStudioConfig(
-  value: Partial<SiteStudioConfig> | null | undefined
+  value: Partial<SiteStudioConfig> | null | undefined,
+  defaults: SiteStudioConfig = DEFAULT_SITE_STUDIO_CONFIG
 ): SiteStudioConfig {
-  const rankings = DEFAULT_SITE_STUDIO_CONFIG.rankings.map((fallback) =>
+  const rankings = defaults.rankings.map((fallback) =>
     normalizeRanking(
       value?.rankings?.find((item) => item.rank === fallback.rank),
       fallback
@@ -560,9 +561,9 @@ export function normalizeSiteStudioConfig(
   );
 
   const builtInKeys = new Set(
-    DEFAULT_SITE_STUDIO_CONFIG.sections.map((item) => item.key)
+    defaults.sections.map((item) => item.key)
   );
-  const builtInSections = DEFAULT_SITE_STUDIO_CONFIG.sections.map((fallback) =>
+  const builtInSections = defaults.sections.map((fallback) =>
     normalizeSection(
       value?.sections?.find((item) => item.key === fallback.key),
       fallback
@@ -577,10 +578,10 @@ export function normalizeSiteStudioConfig(
   );
 
   return {
-    hero: normalizeHero(value?.hero, DEFAULT_SITE_STUDIO_CONFIG.hero),
+    hero: normalizeHero(value?.hero, defaults.hero),
     secondaryHero: normalizeHero(
       value?.secondaryHero,
-      DEFAULT_SITE_STUDIO_CONFIG.secondaryHero
+      defaults.secondaryHero
     ),
     rankings,
     sections,

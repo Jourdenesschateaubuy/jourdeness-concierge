@@ -176,3 +176,91 @@
   outline: 2px solid var(--luxury-gold-dark) !important;
   outline-offset: -2px;
 }
+
+/* V4-UX03: full-bleed related product cards */
+:global(.detail-panel .related-products.related-products-v22) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+:global(.detail-panel .related-products-v22 .related-card) {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+  text-align: left !important;
+  background: var(--luxury-bg) !important;
+  border: 1px solid var(--luxury-border) !important;
+  border-radius: var(--luxury-radius-small) !important;
+  box-shadow: none !important;
+}
+
+:global(.detail-panel .related-products-v22 .related-card .related-image) {
+  box-sizing: border-box !important;
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 750 / 795 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  background: #fff !important;
+}
+
+:global(.detail-panel .related-products-v22 .related-card .related-image img) {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  transform: none !important;
+  filter: none !important;
+  border-radius: 0 !important;
+}
+
+:global(.detail-panel .related-products-v22 .related-card > strong) {
+  box-sizing: border-box !important;
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden !important;
+  width: 100% !important;
+  min-height: 44px !important;
+  padding: 8px 10px 0 !important;
+  margin: 0 !important;
+  color: var(--luxury-primary) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
+  text-align: left !important;
+  overflow-wrap: anywhere;
+}
+
+:global(.detail-panel .related-products-v22 .related-card > p) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  padding: 6px 10px 12px !important;
+  margin: auto 0 0 !important;
+  color: var(--luxury-price) !important;
+  font-weight: 700 !important;
+  text-align: left !important;
+}

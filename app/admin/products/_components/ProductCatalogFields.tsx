@@ -24,13 +24,7 @@ export default function ProductCatalogFields({
   initialSeries = "",
   mirrorPrimaryToCategory = false,
 }: Props) {
-  const fallbackPrimary =
-    initialPrimaryCategory.trim() ||
-    catalogCategories.find(
-      (category) => category.isActive
-    )?.name ||
-    catalogCategories[0]?.name ||
-    "";
+  const fallbackPrimary = catalogCategories.find(category=>initialCategoryIds.includes(category.id) && category.name===initialPrimaryCategory.trim())?.name ?? catalogCategories.find(category=>initialCategoryIds.includes(category.id))?.name ?? "";
 
   const initialPrimaryId =
     catalogCategories.find(
@@ -97,6 +91,7 @@ export default function ProductCatalogFields({
       );
 
     setPrimaryCategory(nextPrimary);
+    if (!nextPrimary) setSelectedCategoryIds(current => current.filter(id=>id!==primaryCategoryId));
 
     if (nextCategory) {
       setSelectedCategoryIds(
@@ -171,11 +166,10 @@ export default function ProductCatalogFields({
       ) : null}
 
       <label>
-        <span>主要分類 *</span>
+        <span>主要分類（選填）</span>
 
         <select
           name="storefrontCategory"
-          required
           value={primaryCategory}
           onChange={(event) =>
             changePrimary(
@@ -183,6 +177,7 @@ export default function ProductCatalogFields({
             )
           }
         >
+          <option value="">未指定主要分類</option>
           {catalogCategories.map(
             (category) => (
               <option

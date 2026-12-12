@@ -161,7 +161,7 @@ function SortableProductRow({
       </td>
 
       <td>
-        <span className={styles.muted}>一般商品</span>
+        <span className={styles.muted}>{product.salesMode === "retail" ? "一般零售" : "僅展示"}</span>
       </td>
 
       <td>
@@ -425,24 +425,6 @@ export default function ProductManager({
             alignItems: "center",
           }}
         >
-          <Link
-            href="/admin/products/health"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              minHeight: 38,
-              padding: "0 13px",
-              border: "1px solid #dfd3d6",
-              borderRadius: 10,
-              background: "#fff",
-              color: "#725c62",
-              fontSize: 12,
-              fontWeight: 700,
-              textDecoration: "none",
-            }}
-          >
-            商品資料健檢
-          </Link>
 
           <Link
             href="/admin/products/new?type=product"

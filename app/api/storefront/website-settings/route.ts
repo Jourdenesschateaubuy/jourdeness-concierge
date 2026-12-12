@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { defaultWebsiteSettings } from "../../../../lib/cms/modules/website-settings/types";
 
 import {
   getPublishedWebsiteSettings,
@@ -13,7 +14,10 @@ export async function GET() {
       await getPublishedWebsiteSettings();
 
     return NextResponse.json(
-      { settings },
+      { settings: Object.fromEntries(Object.entries(defaultWebsiteSettings).map(([key, fallback]) => {
+          const value = settings[key as keyof typeof settings];
+          return [key, typeof value === "string" ? value : fallback];
+        })) },
       {
         headers: {
           "Cache-Control":

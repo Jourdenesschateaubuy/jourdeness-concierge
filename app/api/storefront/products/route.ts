@@ -4,6 +4,8 @@ import {
   getProductCatalogCategoryAssignments,
 } from "../../../../lib/catalog-repository";
 import { listDatabaseProducts } from "../../../../lib/product-repository";
+import { getRetailLegacyContent } from "../../../../lib/storefront-core";
+import { hasSpaPriceCopy, spaPublicText } from "../../../../lib/spa-public-copy";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -19,7 +21,7 @@ export async function GET() {
         includeInactive: true,
       }),
       getCatalogCategories({
-        includeInactive: true,
+        includeInactive: false,
       }),
       getProductCatalogCategoryAssignments(),
     ]);
@@ -73,17 +75,53 @@ export async function GET() {
 
     const products = databaseProducts
       .filter((product) => product.status !== "inactive")
-      .map((product) => ({
-        ...product,
-        storefrontCategories:
-          categoryNamesByProductId.get(
-            product.id
-          ) ?? [],
-        category:
-          product.status === "coming_soon"
-            ? "新品預告"
-            : product.category,
-      }));
+      .map((product) => {
+        const retail = product.salesMode === "retail";
+        const text = (value: string | null | undefined) =>
+          retail ? value : spaPublicText(value);
+        const list = (values: string[] | undefined) =>
+          retail ? values : (values ?? []).filter(value => !hasSpaPriceCopy(value));
+        const categories = categoryNamesByProductId.get(product.id) ?? [];
+        return {
+          // Public allowlist; never spread database product objects.
+          legacyContent: retail ? getRetailLegacyContent(product) : {},
+          id: product.id,
+          displayCode: product.displayCode,
+          name: retail ? product.name : spaPublicText(product.name) || "SPA 專業保養商品",
+          series: text(product.series) ?? "",
+          storefrontCategory: text(product.storefrontCategory),
+          salesMode: product.salesMode,
+          status: product.status,
+          sortOrder: product.sortOrder,
+          image: product.image,
+          gallery: product.gallery,
+          description: text(product.description) ?? "",
+          cardName: text(product.cardName),
+          cardSubtitle: text(product.cardSubtitle),
+          spec: text(product.spec),
+          intro: text(product.intro),
+          expiryNote: text(product.expiryNote),
+          features: list(product.features),
+          suitableFor: list(product.suitableFor),
+          usage: text(product.usage),
+          notice: text(product.notice),
+          expandedInfo: retail ? product.expandedInfo : (product.expandedInfo ?? []).filter(
+            item => !hasSpaPriceCopy(item.title) && !hasSpaPriceCopy(item.content)
+          ),
+          price: retail ? product.price : "",
+          ...(retail ? {
+            salePriceAmount: product.salePriceAmount,
+            originalPriceAmount: product.originalPriceAmount,
+            originalPrice: product.originalPrice,
+            promotionText: product.promotionText,
+            priceNote: product.priceNote,
+          } : {}),
+          storefrontCategories: retail ? categories : categories.filter(
+            value => !hasSpaPriceCopy(value)
+          ),
+          category: product.status === "coming_soon" ? "新品預告" : text(product.category) ?? "",
+        };
+      });
 
     return NextResponse.json(
       { products },

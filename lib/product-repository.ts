@@ -1,6 +1,7 @@
 import type { MainCategory, Product } from "./storefront-core";
 import { dbQuery, withDbClient } from "./db";
 import { extractPrimaryMoneyAmount } from "./product-pricing";
+import { readProductSalesMode, validateProductSalesMode, type ProductSalesMode } from "./product-sales-mode";
 
 export type ProductStatus =
   | "active"
@@ -9,6 +10,7 @@ export type ProductStatus =
   | "sold_out";
 
 export type DatabaseProduct = Product & {
+  salesMode: ProductSalesMode;
   displayCode: string;
   sku?: string;
   status: ProductStatus;
@@ -18,13 +20,14 @@ export type DatabaseProduct = Product & {
 };
 
 export type ProductWriteInput = {
+  salesMode?: ProductSalesMode;
   sku?: string;
   name: string;
   category: string;
   series: string;
   storefrontCategory?: string;
-  salePriceAmount?: number;
-  originalPriceAmount?: number;
+  salePriceAmount?: number | null;
+  originalPriceAmount?: number | null;
   promotionText?: string;
   originalPrice?: string;
   price: string;
@@ -48,6 +51,7 @@ export type ProductWriteInput = {
 };
 
 type ProductRow = {
+  sales_mode: ProductSalesMode;
   id: number;
   display_code: string;
   sku: string | null;
@@ -89,6 +93,7 @@ function rowToProduct(row: ProductRow): DatabaseProduct {
   return {
     id: row.id,
     displayCode: row.display_code,
+    salesMode: readProductSalesMode(row.sales_mode),
     sku: optional(row.sku),
     name: row.name,
     category: row.category as MainCategory,
@@ -182,14 +187,10 @@ export async function createDatabaseProduct(
       )}`;
 
       const salePriceAmount =
-        input.salePriceAmount ??
-        extractPrimaryMoneyAmount(input.price) ??
-        null;
+        (input.salePriceAmount !== undefined ? input.salePriceAmount : extractPrimaryMoneyAmount(input.price)) ?? null;
 
       const originalPriceAmount =
-        input.originalPriceAmount ??
-        extractPrimaryMoneyAmount(input.originalPrice) ??
-        null;
+        (input.originalPriceAmount !== undefined ? input.originalPriceAmount : extractPrimaryMoneyAmount(input.originalPrice)) ?? null;
 
       const promotionText =
         input.promotionText || input.priceNote || null;
@@ -204,12 +205,12 @@ export async function createDatabaseProduct(
             card_name, card_subtitle, spec, intro, price_note,
             expiry_note, internal_expiry_date,
             features, suitable_for, usage, notice, gallery,
-            expanded_info, status, sort_order, updated_at
+            expanded_info, status, sort_order, sales_mode, updated_at
           )
           VALUES (
             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
             $18,$19,$20,$21,$22::jsonb,$23::jsonb,$24,$25,$26::jsonb,
-            $27::jsonb,$28,$29,NOW()
+            $27::jsonb,$28,$29,$30,NOW()
           )
           RETURNING *
         `,
@@ -243,6 +244,7 @@ export async function createDatabaseProduct(
           JSON.stringify(input.expandedInfo ?? []),
           input.status,
           input.sortOrder,
+          validateProductSalesMode(input.salesMode) ?? "retail",
         ]
       );
 
@@ -260,14 +262,10 @@ export async function updateDatabaseProduct(
   input: ProductWriteInput
 ) {
   const salePriceAmount =
-    input.salePriceAmount ??
-    extractPrimaryMoneyAmount(input.price) ??
-    null;
+    (input.salePriceAmount !== undefined ? input.salePriceAmount : extractPrimaryMoneyAmount(input.price)) ?? null;
 
   const originalPriceAmount =
-    input.originalPriceAmount ??
-    extractPrimaryMoneyAmount(input.originalPrice) ??
-    null;
+    (input.originalPriceAmount !== undefined ? input.originalPriceAmount : extractPrimaryMoneyAmount(input.originalPrice)) ?? null;
 
   const promotionText =
     input.promotionText || input.priceNote || null;
@@ -303,6 +301,7 @@ export async function updateDatabaseProduct(
         expanded_info = $26::jsonb,
         status = $27,
         sort_order = $28,
+        sales_mode = COALESCE($29::text, sales_mode),
         updated_at = NOW()
       WHERE id = $1
       RETURNING *
@@ -336,6 +335,7 @@ export async function updateDatabaseProduct(
       JSON.stringify(input.expandedInfo ?? []),
       input.status,
       input.sortOrder,
+      validateProductSalesMode(input.salesMode) ?? null,
     ]
   );
 
@@ -362,6 +362,7 @@ export async function updateDatabaseProductPartial(
   }
 
   const input: ProductWriteInput = {
+    salesMode: patch.salesMode,
     sku: patch.sku !== undefined ? patch.sku : existing.sku,
     name: patch.name !== undefined ? patch.name : existing.name,
     category:
@@ -377,17 +378,19 @@ export async function updateDatabaseProductPartial(
         ? patch.storefrontCategory
         : existing.storefrontCategory,
     salePriceAmount:
-      patch.salePriceAmount === null
-        ? undefined
+      patch.salePriceAmount === null ? null
         : patch.salePriceAmount !== undefined
           ? patch.salePriceAmount
-          : existing.salePriceAmount,
+          : patch.price !== undefined
+            ? extractPrimaryMoneyAmount(patch.price)
+            : existing.salePriceAmount,
     originalPriceAmount:
-      patch.originalPriceAmount === null
-        ? undefined
+      patch.originalPriceAmount === null ? null
         : patch.originalPriceAmount !== undefined
           ? patch.originalPriceAmount
-          : existing.originalPriceAmount,
+          : patch.originalPrice !== undefined
+            ? extractPrimaryMoneyAmount(patch.originalPrice)
+            : existing.originalPriceAmount,
     promotionText:
       patch.promotionText === null
         ? undefined
@@ -466,10 +469,22 @@ export async function updateProductStatus(
       UPDATE products
       SET status = $2, updated_at = NOW()
       WHERE id = $1
+        AND (
+          $2::text <> 'active'
+          OR sales_mode = 'display_only'
+          OR (
+            sales_mode = 'retail'
+            AND sale_price_amount BETWEEN 1 AND 2147483647
+          )
+        )
       RETURNING *
     `,
     [id, status]
   );
+
+  if (!result.rows[0] && status === "active") {
+    throw new Error("無法上架：商品不存在或尚未設定有效售價。");
+  }
 
   return result.rows[0] ? rowToProduct(result.rows[0]) : null;
 }

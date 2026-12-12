@@ -11,11 +11,12 @@ export type V4ProductInfoProps = {
   suitableFor: readonly string[];
   usage: string;
   category: string;
+  displayOnly?: boolean;
 };
 
 export default function V4ProductInfo({
   id, spec, expiry, expiring, expiryPrimary, expirySecondary,
-  intro, features, expandedInfo, suitableFor, usage, category,
+  intro, features, expandedInfo, suitableFor, usage, category, displayOnly = false,
 }: V4ProductInfoProps) {
   return (
     <>
@@ -48,7 +49,7 @@ export default function V4ProductInfo({
                 )}
               </section>
 
-              <section className="detail-service-grid-v21" aria-label="購買服務提醒">
+              {!displayOnly && <section className="detail-service-grid-v21" aria-label="購買服務提醒">
                 <div>
                   <strong>滿額免運</strong>
                   <span>滿 NT$3,000 享免運</span>
@@ -61,7 +62,7 @@ export default function V4ProductInfo({
                   <strong>LINE 確認</strong>
                   <span>庫存效期確認</span>
                 </div>
-              </section>
+              </section>}
 
               <section className="detail-info-block">
                 <h3>商品特色</h3>

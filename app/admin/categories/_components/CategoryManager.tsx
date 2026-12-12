@@ -7,6 +7,7 @@ import type {
   CatalogSeries,
 } from "../../../../lib/catalog-repository";
 import {
+  changeCategoryProductsAction,
   changeCategoryStatusAction,
   changeSeriesStatusAction,
   createCategoryAction,
@@ -79,6 +80,9 @@ export default function CategoryManager({
   const [newSeriesName, setNewSeriesName] = useState("");
   const [dragCategoryId, setDragCategoryId] = useState<number | null>(null);
   const [dragSeriesId, setDragSeriesId] = useState<number | null>(null);
+  const [pickerId, setPickerId] = useState<number|null>(null);
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<number[]>([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -118,23 +122,7 @@ export default function CategoryManager({
           )
         );
 
-      // 相容極舊資料：
-      // 若尚未建立 relation row，才退回舊文字分類。
-      if (categoryIds.size === 0) {
-        const legacyName =
-          product.storefrontCategory.trim() ||
-          product.category.trim();
-
-        const legacyCategory =
-          categories.find(
-            (category) =>
-              category.name === legacyName
-          );
-
-        if (legacyCategory) {
-          categoryIds.add(legacyCategory.id);
-        }
-      }
+      // Empty membership is intentional; never restore legacy category text.
 
       for (const categoryId of categoryIds) {
         const list =
@@ -360,7 +348,7 @@ export default function CategoryManager({
                     onClick={() => {
                       if (
                         !window.confirm(
-                          `確定刪除「${category.name}」？\n有商品或細項時系統會阻止刪除。`
+                          `確定刪除「${category.name}」？\n將移除所屬細項及分類關聯，商品本身會保留。`
                         )
                       )
                         return;
@@ -476,7 +464,7 @@ export default function CategoryManager({
                             onClick={() => {
                               if (
                                 !window.confirm(
-                                  `確定刪除「${item.name}」？\n仍有商品時系統會阻止刪除。`
+                                  `確定刪除「${item.name}」？\n將解除商品細項設定，商品本身會保留。`
                                 )
                               )
                                 return;
@@ -520,7 +508,7 @@ export default function CategoryManager({
                             fontSize: 13,
                           }}
                         >
-                          僅供查看，方便確認哪些商品仍使用此分類。
+                          可直接加入現有商品或解除分類關聯，不會刪除商品。
                         </div>
                       </div>
 
@@ -533,6 +521,14 @@ export default function CategoryManager({
                       </strong>
                     </div>
 
+                    <button type="button" disabled={isPending || !category.isActive} onClick={()=>{setPickerId(pickerId===category.id?null:category.id);setQuery("");setPicked([]);}}>＋ 新增商品</button>
+                    {pickerId===category.id && <div style={{display:"grid",gap:8,padding:12,margin:"12px 0",border:"1px solid #E5D9C7",borderRadius:10,background:"#FFFCF7"}}>
+                      <input aria-label="搜尋現有商品" placeholder="搜尋商品名稱或編號" value={query} onChange={e=>setQuery(e.target.value)} />
+                      <div style={{maxHeight:320,overflowY:"auto",display:"grid",gap:8}}>
+                        {products.filter(p=>!categoryProducts.some(c=>c.id===p.id)&&`${p.displayCode} ${p.name}`.toLowerCase().includes(query.trim().toLowerCase())).map(p=><label key={p.id} style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={picked.includes(p.id)} disabled={isPending} onChange={e=>setPicked(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/>{p.displayCode} {p.name}</label>)}
+                      </div>
+                      <button type="button" disabled={isPending||!picked.length} onClick={()=>run(async()=>{await changeCategoryProductsAction(category.id,picked,"add");setPickerId(null);setPicked([]);},"商品已加入分類")}>加入已選 {picked.length} 件商品</button>
+                    </div>}
                     {categoryProducts.length === 0 ? (
                       <div
                         style={{
@@ -561,7 +557,7 @@ export default function CategoryManager({
                               style={{
                                 display: "grid",
                                 gridTemplateColumns:
-                                  "100px minmax(240px, 1fr) 180px 100px",
+                                  "80px minmax(0, 1fr) minmax(0, 120px) 76px 60px",
                                 gap: 14,
                                 alignItems: "center",
                                 minHeight: 54,
@@ -603,6 +599,7 @@ export default function CategoryManager({
                                   product.status
                                 )}
                               </span>
+                              <button type="button" className={styles.deleteButton} disabled={isPending} onClick={()=>{if(window.confirm(`將「${product.name}」從此分類移除？商品本身會保留。`)) run(()=>changeCategoryProductsAction(category.id,[product.id],"remove"),"商品已移除分類");}}>移除</button>
                             </div>
                           )
                         )}
@@ -618,7 +615,7 @@ export default function CategoryManager({
 
       <div className={styles.helpBox}>
         <strong>刪除安全規則</strong>
-        <span>分類內仍有商品或細項時不能刪除；細項內仍有商品時也不能刪除。可先停用，再逐步整理商品。</span>
+        <span>移除分類或細項不會刪除商品；若仍有組合優惠使用該分類或細項，須先調整組合優惠設定。</span>
       </div>
     </section>
   );

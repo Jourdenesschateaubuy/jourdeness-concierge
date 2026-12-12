@@ -1,6 +1,6 @@
-﻿import { dbQuery } from "./db";
+import { dbQuery } from "./db";
+import { SERVER_SITE_STUDIO_DEFAULTS } from "./site-studio-server-defaults";
 import {
-  DEFAULT_SITE_STUDIO_CONFIG,
   normalizeSiteStudioConfig,
   type SiteStudioConfig,
   type SiteStudioHero,
@@ -61,7 +61,8 @@ async function readConfig(
   }
 
   return normalizeSiteStudioConfig(
-    parseStoredValue(existing.value)
+    parseStoredValue(existing.value),
+    SERVER_SITE_STUDIO_DEFAULTS
   );
 }
 
@@ -72,7 +73,7 @@ async function writeConfig(
   await ensureSiteStudioTable();
 
   const normalized =
-    normalizeSiteStudioConfig(config);
+    normalizeSiteStudioConfig(config, SERVER_SITE_STUDIO_DEFAULTS);
 
   await dbQuery(
     `
@@ -110,7 +111,7 @@ export async function getSiteStudioConfig() {
   const created =
     await writeConfig(
       "homepage",
-      DEFAULT_SITE_STUDIO_CONFIG
+      SERVER_SITE_STUDIO_DEFAULTS
     );
 
   return created;

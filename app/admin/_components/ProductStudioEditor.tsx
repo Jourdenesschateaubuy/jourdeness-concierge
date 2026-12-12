@@ -1,4 +1,7 @@
 "use client";
+import SalesModeField from "../products/_components/SalesModeField";
+import SpaPublicCopyWarning from "../products/_components/SpaPublicCopyWarning";
+import { readProductSalesMode, type ProductSalesMode } from "../../../lib/product-sales-mode";
 
 import {
   useEffect,
@@ -20,6 +23,7 @@ type ProductStatus =
   | "sold_out";
 
 type StudioProduct = {
+  salesMode?: ProductSalesMode;
   id: number;
   displayCode?: string;
   name: string;
@@ -34,6 +38,7 @@ type StudioProduct = {
 };
 
 type ProductCardForm = {
+  salesMode: ProductSalesMode;
   cardName: string;
   cardSubtitle: string;
   originalPrice: string;
@@ -113,6 +118,7 @@ function productToForm(
       "selling"
     ),
     priceNote: product.priceNote ?? "",
+    salesMode: readProductSalesMode(product.salesMode),
     status: product.status ?? "active",
     image: product.image ?? "",
   };
@@ -218,12 +224,13 @@ export default function ProductStudioEditor({
 
     onDraftChange?.(productId, {
       ...form,
+      priceNote: form.salesMode === "retail" ? form.priceNote : "",
       originalPrice:
-        normalizeMoneyForPreview(
+        form.salesMode !== "retail" ? "" : normalizeMoneyForPreview(
           form.originalPrice,
           "original"
         ),
-      price: normalizeMoneyForPreview(
+      price: form.salesMode !== "retail" ? "" : normalizeMoneyForPreview(
             form.price,
             "selling"
           ),
@@ -276,7 +283,7 @@ export default function ProductStudioEditor({
     }
 
     if (
-      !false &&
+      form.salesMode === "retail" &&
       !form.price.trim()
     ) {
       setError("請輸入目前售價");
@@ -488,6 +495,7 @@ export default function ProductStudioEditor({
           <label className={styles.field}>
             <span>品項名稱</span>
             <input
+              name="cardName"
               value={form.cardName}
               onChange={(event) =>
                 updateField(
@@ -502,6 +510,7 @@ export default function ProductStudioEditor({
           <label className={styles.field}>
             <span>商品卡副標題</span>
             <input
+              name="cardSubtitle"
               value={form.cardSubtitle}
               onChange={(event) =>
                 updateField(
@@ -514,9 +523,10 @@ export default function ProductStudioEditor({
             />
           </label>
 
+          <SalesModeField value={form.salesMode} disabled={saving} onChange={(value) => { setForm(current => current ? { ...current, salesMode: value } : current); setMessage(""); setError(""); }} />
           <div className={styles.priceGrid}>
             <label className={styles.field}>
-              <span>原價</span>
+              <span>{form.salesMode === "retail" ? "原價" : "內部原價"}</span>
               <input
                 inputMode="numeric"
                 value={form.originalPrice}
@@ -530,13 +540,13 @@ export default function ProductStudioEditor({
                 disabled={saving}
               />
               <small>
-                輸入數字即可，前台會自動加上「原價」。
+                {form.salesMode === "retail" ? "輸入數字即可，前台會自動加上「原價」。" : "僅供後台管理，不公開。"}
               </small>
             </label>
 
             {(
               <label className={styles.field}>
-                <span>目前售價</span>
+                <span>{form.salesMode === "retail" ? "目前售價" : "內部優惠價"}</span>
                 <input
                   inputMode="numeric"
                   value={form.price}
@@ -550,7 +560,7 @@ export default function ProductStudioEditor({
                   disabled={saving}
                 />
                 <small>
-                  輸入數字即可，前台會自動加上價格標籤。
+                  {form.salesMode === "retail" ? "輸入數字即可，前台會自動加上價格標籤。" : "僅供後台管理，不公開。"}
                 </small>
               </label>
             )}
@@ -598,6 +608,7 @@ export default function ProductStudioEditor({
         </div>
       </section>
 
+      <SpaPublicCopyWarning mode={form.salesMode} />
       <div className={styles.noteBox}>
         {"這裡只修改商品卡上的名稱、圖片、價格與顯示狀態。商品詳細內容使用「商品詳情」開啟。"}
       </div>

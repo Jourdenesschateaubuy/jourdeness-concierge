@@ -1243,7 +1243,7 @@ function OrderItemCard({
           0 ? (
             <div style={styles.bundleBlock}>
               <b>
-                組合內容
+                組合內容（出貨總數）
               </b>
 
               {selections.map(
@@ -1272,7 +1272,7 @@ function OrderItemCard({
                     <em>
                       ×{" "}
                       {
-                        selection.quantity
+                        selection.quantity * item.quantity
                       }
                     </em>
                   </div>
@@ -1285,7 +1285,7 @@ function OrderItemCard({
           0 ? (
             <div style={styles.giftBlock}>
               <b>
-                額外贈品
+                額外贈品（出貨總數）
               </b>
 
               {gifts.map(
@@ -1309,7 +1309,7 @@ function OrderItemCard({
 
                     <em>
                       ×{" "}
-                      {gift.quantity}
+                      {gift.quantity * item.quantity}
                       {gift.unitLabel}
                     </em>
                   </div>
