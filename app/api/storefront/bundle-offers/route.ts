@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { listDatabaseProducts } from "../../../../lib/product-repository";
 import { isPublicBundleAllowed } from "../../../../lib/bundle-sales-policy";
+import { getBundleCatalogCategoryAssignments } from "../../../../lib/catalog-repository";
 import { listBundleOffers } from "../../../../lib/bundle-offer-repository";
 
 export const dynamic = "force-dynamic";
@@ -8,15 +9,24 @@ export const revalidate = 0;
 
 export async function GET() {
   try {
-    const bundleOffers = await listBundleOffers();
-    const products = await listDatabaseProducts({ includeInactive: true });
+    const [bundleOffers, products, assignments] = await Promise.all([
+      listBundleOffers(),
+      listDatabaseProducts({ includeInactive: true }),
+      getBundleCatalogCategoryAssignments({ activeOnly: true }),
+    ]);
+    const namesByOfferId = new Map<number, string[]>();
+    for (const assignment of assignments) {
+      const names = namesByOfferId.get(assignment.bundleOfferId) ?? [];
+      names.push(assignment.categoryName);
+      namesByOfferId.set(assignment.bundleOfferId, names);
+    }
     const modeById = new Map(
       products.map(product => [product.id, product.salesMode] as const)
     );
 
-    const activeBundleOffers = bundleOffers
+    const publicBundleOffers = bundleOffers
       .filter((offer) =>
-        offer.status === "active" &&
+        (offer.status === "active" || offer.status === "coming_soon") &&
         isPublicBundleAllowed(offer, modeById)
       )
       .sort(
@@ -25,9 +35,7 @@ export async function GET() {
           a.id - b.id
       );
 
-    return NextResponse.json(
-      {
-        bundleOffers: activeBundleOffers.map(offer => ({
+    const projected = publicBundleOffers.map(offer => ({
           id: offer.id,
           name: offer.name,
           bundleType: offer.bundleType,
@@ -38,6 +46,7 @@ export async function GET() {
           cardOriginalPriceText: offer.cardOriginalPriceText,
           cardPriceText: offer.cardPriceText,
           storefrontCategory: offer.storefrontCategory,
+          storefrontCategories: namesByOfferId.get(offer.id) ?? [],
           series: offer.series,
           spec: offer.spec,
           expiryNote: offer.expiryNote,
@@ -49,7 +58,8 @@ export async function GET() {
           gallery: offer.gallery,
           status: offer.status,
           sortOrder: offer.sortOrder,
-          items: offer.items.map(item => ({
+          // Preview cards/details do not need purchasable item or plan data.
+          items: offer.status === "active" ? offer.items.map(item => ({
             id: item.id,
             productId: item.productId,
             role: item.role,
@@ -63,8 +73,8 @@ export async function GET() {
               price: item.product.price,
               status: item.product.status,
             },
-          })),
-          plans: offer.plans.map(plan => ({
+          })) : [],
+          plans: offer.status === "active" ? offer.plans.map(plan => ({
             id: plan.id,
             code: plan.code,
             label: plan.label,
@@ -81,8 +91,13 @@ export async function GET() {
               unitLabel: gift.unitLabel,
               sortOrder: gift.sortOrder,
             })),
-          })),
-        })),
+          })) : [],
+        }));
+
+    return NextResponse.json(
+      {
+        bundleOffers: projected.filter(offer => offer.status === "active"),
+        previewBundleOffers: projected.filter(offer => offer.status === "coming_soon"),
       },
       {
         headers: {
@@ -99,6 +114,7 @@ export async function GET() {
     return NextResponse.json(
       {
         bundleOffers: [],
+        previewBundleOffers: [],
       },
       {
         status: 500,

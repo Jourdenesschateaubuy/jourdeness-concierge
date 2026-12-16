@@ -2,10 +2,12 @@ import {
   getCatalogCategories,
   getCatalogSeries,
   getProductCatalogCategoryAssignments,
+  getBundleCatalogCategoryAssignments,
 } from "../../../lib/catalog-repository";
 import {
   listDatabaseProducts,
 } from "../../../lib/product-repository";
+import { listBundleOffers } from "../../../lib/bundle-offer-repository";
 import CategoryManager from "./_components/CategoryManager";
 import styles from "../admin.module.css";
 
@@ -17,6 +19,8 @@ export default async function AdminCategoriesPage() {
     series,
     products,
     productCategoryAssignments,
+    bundleOffers,
+    bundleCategoryAssignments,
   ] = await Promise.all([
     getCatalogCategories({
       includeInactive: true,
@@ -30,6 +34,8 @@ export default async function AdminCategoriesPage() {
       includeInactive: true,
     }),
     getProductCatalogCategoryAssignments(),
+    listBundleOffers(),
+    getBundleCatalogCategoryAssignments(),
   ]);
 
   const categoryIdsByProductId =
@@ -49,6 +55,13 @@ export default async function AdminCategoriesPage() {
     );
   }
 
+  const categoryIdsByBundleId = new Map<number, number[]>();
+  for (const assignment of bundleCategoryAssignments) {
+    const ids = categoryIdsByBundleId.get(assignment.bundleOfferId) ?? [];
+    ids.push(assignment.categoryId);
+    categoryIdsByBundleId.set(assignment.bundleOfferId, ids);
+  }
+
   return (
     <div className={styles.page}>
       <header className={styles.pageHeader}>
@@ -63,7 +76,9 @@ export default async function AdminCategoriesPage() {
       <CategoryManager
         categories={categories}
         series={series}
-        products={products.map((product) => ({
+        products={[
+          ...products.map((product) => ({
+          targetType: "product" as const,
           id: product.id,
           displayCode: product.displayCode,
           name: product.name,
@@ -74,7 +89,19 @@ export default async function AdminCategoriesPage() {
             categoryIdsByProductId.get(product.id) ?? [],
           series: product.series,
           status: product.status,
-        }))}
+        })),
+        ...bundleOffers.map(offer => ({
+          targetType: "bundle_offer" as const,
+          id: offer.id,
+          displayCode: `Bundle #${offer.id}`,
+          name: offer.name,
+          category: offer.storefrontCategory ?? "",
+          storefrontCategory: offer.storefrontCategory ?? "",
+          catalogCategoryIds: categoryIdsByBundleId.get(offer.id) ?? [],
+          series: offer.series ?? "",
+          status: offer.status,
+        })),
+        ]}
       />
     </div>
   );

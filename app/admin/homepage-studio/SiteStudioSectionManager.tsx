@@ -651,14 +651,7 @@ function SectionCard({
             <SiteStudioSectionProductManager
               section={section}
               products={products}
-              bundleOffers={
-                section.kind ===
-                  "products" ||
-                section.key ===
-                  "monthlyOffers"
-                  ? bundleOffers
-                  : []
-              }
+              bundleOffers={bundleOffers}
               onSaved={(savedSection) =>
                 onChange({
                   productIds:

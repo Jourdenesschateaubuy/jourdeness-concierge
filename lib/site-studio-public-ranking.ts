@@ -13,6 +13,9 @@ export function publicRankingConfig(
   const byId = new Map(products.map(p => [p.id, p] as const));
   const modes = new Map(products.map(p => [p.id, p.salesMode] as const));
   const allowedOffers = new Set(offers.filter(o => o.status === "active" && isPublicBundleAllowed(o, modes)).map(o => o.id));
+  const previewOffers = new Set(offers.filter(o => o.status === "coming_soon" && isPublicBundleAllowed(o, modes)).map(o => o.id));
+  const allowedInBlock = (id: number, allowPreview: boolean) =>
+    allowedOffers.has(id) || (allowPreview && previewOffers.has(id));
   const retail = (id: number) => byId.get(id)?.salesMode === "retail";
   const rankings = config.rankings.map((item): SiteStudioRankingItem => {
     const target = Number.isSafeInteger(item.targetId) && Number(item.targetId) > 0
@@ -47,14 +50,14 @@ export function publicRankingConfig(
     Array.isArray(block.items) ? block.items : (block.productIds ?? []).map(targetId => ({ targetType: "product", targetId }));
   const linkedProduct = (block: SiteStudioHero | SiteStudioSection) =>
     block.linkType === "product" ? Number(block.linkValue) : undefined;
-  const restricted = (block: SiteStudioHero | SiteStudioSection) => {
+  const restricted = (block: SiteStudioHero | SiteStudioSection, allowPreview = false) => {
     const linked = linkedProduct(block);
     const refs = [...(block.productIds ?? []), ...itemsOf(block).filter(i => i.targetType === "product").map(i => i.targetId)];
     return (linked !== undefined && !retail(linked)) || refs.some(id => !retail(id)) ||
-      itemsOf(block).some(i => i.targetType === "bundle_offer" && !allowedOffers.has(i.targetId));
+      itemsOf(block).some(i => i.targetType === "bundle_offer" && !allowedInBlock(i.targetId, allowPreview));
   };
-  const safeItems = (block: SiteStudioHero | SiteStudioSection, monthly = false) =>
-    itemsOf(block).filter(i => i.targetType === "bundle_offer" ? allowedOffers.has(i.targetId) :
+  const safeItems = (block: SiteStudioHero | SiteStudioSection, monthly = false, allowPreview = false) =>
+    itemsOf(block).filter(i => i.targetType === "bundle_offer" ? allowedInBlock(i.targetId, allowPreview) :
       i.targetType === "product" && publicProduct(i.targetId) && (!monthly || retail(i.targetId)))
       .map(i => ({ targetType: i.targetType, targetId: i.targetId }));
   const idsOf = (items: SiteStudioSectionItem[]) => items.filter(i => i.targetType === "product").map(i => i.targetId);
@@ -80,8 +83,9 @@ export function publicRankingConfig(
   };
   const sections = config.sections.map((block): SiteStudioSection => {
     const monthly = block.key === "monthlyOffers";
-    const limited = restricted(block);
-    const items = safeItems(block, monthly);
+    const allowPreview = block.key === "comingSoon";
+    const limited = restricted(block, allowPreview);
+    const items = safeItems(block, monthly, allowPreview);
     const text = (v: string | undefined) => limited ? spaPublicText(v) ?? "" : v ?? "";
     const link = monthly && linkedProduct(block) !== undefined && !retail(linkedProduct(block)!)
       ? { linkType: "none" as const, linkValue: "" } : safeLink(block, limited);

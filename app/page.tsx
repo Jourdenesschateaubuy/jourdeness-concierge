@@ -141,6 +141,7 @@ type StorefrontBundleOffer = {
   cardOriginalPriceText?: string;
   cardPriceText?: string;
   storefrontCategory?: string;
+  storefrontCategories?: string[];
   series?: string;
   spec?: string;
   expiryNote?: string;
@@ -202,6 +203,8 @@ function Home() {
   const [storefrontCatalogSeries, setStorefrontCatalogSeries] =
     useState<StorefrontCatalogSeries[]>([]);
   const [bundleOffers, setBundleOffers] =
+    useState<StorefrontBundleOffer[]>([]);
+  const [previewBundleOffers, setPreviewBundleOffers] =
     useState<StorefrontBundleOffer[]>([]);
 
   const lineOfficialUrl =
@@ -605,10 +608,15 @@ function Home() {
       try {
         const response = await fetch("/api/storefront/bundle-offers", { cache: "no-store", signal: AbortSignal.timeout(15000) });
         if (!response.ok) throw new Error("Bundle API failed");
-        const payload = await readJsonResponse<{ bundleOffers?: StorefrontBundleOffer[] }>(response, "組合優惠資料同步失敗");
+        const payload = await readJsonResponse<{
+          bundleOffers?: StorefrontBundleOffer[];
+          previewBundleOffers?: StorefrontBundleOffer[];
+        }>(response, "組合優惠資料同步失敗");
         if (!Array.isArray(payload.bundleOffers)) throw new Error("Invalid bundle payload");
         if (!cancelled) {
-          setBundleOffers(payload.bundleOffers);
+          setBundleOffers(payload.bundleOffers.filter(offer => offer.status === "active"));
+          setPreviewBundleOffers(Array.isArray(payload.previewBundleOffers)
+            ? payload.previewBundleOffers.filter(offer => offer.status === "coming_soon") : []);
           setBundleLoadStatus("ready");
         }
       } catch (error) {
@@ -1591,12 +1599,17 @@ const sevenSequenceGuideV377 = [
     bundleOffers;
 
   const categoryBundleOffers =
-    bundleOffers.filter(
+    (selectedCategory === "新品預告" && !commerceFilter
+      ? [...bundleOffers, ...previewBundleOffers]
+      : bundleOffers).filter(
       (offer) =>
-        offer.storefrontCategory === selectedCategory &&
+        (
+          offer.storefrontCategories?.includes(selectedCategory) ??
+          (offer.storefrontCategory === selectedCategory)
+        ) &&
         (
           selectedSeries === "全部" ||
-          offer.series === selectedSeries
+          (offer.storefrontCategory === selectedCategory && offer.series === selectedSeries)
         )
     );
   const isBundleOfferCategory =
@@ -3144,6 +3157,8 @@ const sevenSequenceGuideV377 = [
 
     const contentItems:
       HomeSectionContent[] = [];
+    const sectionBundleOffers = studioKey === "comingSoon"
+      ? [...bundleOffers, ...previewBundleOffers] : bundleOffers;
 
     const configuredItems =
       Array.isArray(
@@ -3165,7 +3180,7 @@ const sevenSequenceGuideV377 = [
           "bundle_offer"
         ) {
           const offer =
-            bundleOffers.find(
+            sectionBundleOffers.find(
               (candidate) =>
                 candidate.id ===
                 item.targetId
@@ -3321,6 +3336,9 @@ const sevenSequenceGuideV377 = [
                   )}
 
                   <div className="product-info">
+                    {content.offer.status === "coming_soon" && (
+                      <div className="compact-card-status-v350"><span>新品預告</span></div>
+                    )}
                     <div className="product-card-title-zone-v365">
                       <div className="product-card-title-slot-v364">
                         <h3>
@@ -3347,8 +3365,9 @@ const sevenSequenceGuideV377 = [
                         .cardPriceText ? (
                         <p className="price">
                           {
-                            content.offer
-                              .cardPriceText
+                            content.offer.status === "coming_soon"
+                              ? `預告價 ${content.offer.cardPriceText}`
+                              : content.offer.cardPriceText
                           }
                         </p>
                       ) : null}
@@ -3365,7 +3384,7 @@ const sevenSequenceGuideV377 = [
                         }
                       >
                         <span>
-                          查看組合
+                          {content.offer.status === "coming_soon" ? "查看預告" : "查看組合"}
                         </span>
                       </button>
                     </div>
@@ -4529,7 +4548,7 @@ const sevenSequenceGuideV377 = [
     offer: StorefrontBundleOffer
   ) {
     if (
-      offer.bundleType !== "mix_match"
+      offer.status !== "active" || offer.bundleType !== "mix_match"
     ) {
       return;
     }
@@ -4769,7 +4788,7 @@ const sevenSequenceGuideV377 = [
 
   function confirmBundleMixMatchSelection() {
     if (
-      !bundleMixMatchOffer ||
+      !bundleMixMatchOffer || bundleMixMatchOffer.status !== "active" ||
       !activeBundleMixMatchPlan ||
       !bundleMixMatchCanConfirm
     ) {
@@ -5622,7 +5641,7 @@ const sevenSequenceGuideV377 = [
         )
       ) {
         const offer =
-          bundleOffers.find(
+          [...bundleOffers, ...previewBundleOffers].find(
             (item) =>
               item.id ===
               Number(
@@ -5670,6 +5689,7 @@ const sevenSequenceGuideV377 = [
   }, [
     products,
     bundleOffers,
+    previewBundleOffers,
     collectionReturnScrollY,
   ]);
 
@@ -7811,6 +7831,9 @@ const sevenSequenceGuideV377 = [
                             )}
 
                             <div className="product-info">
+                              {offer.status === "coming_soon" && (
+                                <div className="compact-card-status-v350"><span>新品預告</span></div>
+                              )}
                               <div className="product-card-title-zone-v365">
                                 <div className="product-card-title-slot-v364">
                                   <h3>
@@ -7832,6 +7855,7 @@ const sevenSequenceGuideV377 = [
 
                                 {offer.cardPriceText ? (
                                   <p className="price">
+                                    {offer.status === "coming_soon" && "預告價 "}
                                     {renderLuxuryCardPrice(offer.cardPriceText)}
                                   </p>
                                 ) : null}
@@ -7853,7 +7877,7 @@ const sevenSequenceGuideV377 = [
                                   }}
                                 >
                                   <span>
-                                    查看詳情
+                                    {offer.status === "coming_soon" ? "查看預告" : "查看詳情"}
                                   </span>
                                 </button>
                               </div>
@@ -9330,13 +9354,19 @@ const sevenSequenceGuideV377 = [
             </div>
 
             <div className="detail-content commerce-detail-content-v21">
-              <V4BundleDetail offer={selectedBundleOffer} action={
-                <button type="button" className="primary" onClick={() => addBundleOfferToCart(selectedBundleOffer)}>
-                  {selectedBundleOffer.bundleType === "mix_match" ? "選擇搭配" : "加入購物車"}
-                </button>
+              <V4BundleDetail offer={selectedBundleOffer} preview={selectedBundleOffer.status === "coming_soon"} action={
+                selectedBundleOffer.status === "active" ? (
+                  <button type="button" className="primary" onClick={() => addBundleOfferToCart(selectedBundleOffer)}>
+                    {selectedBundleOffer.bundleType === "mix_match" ? "選擇搭配" : "加入購物車"}
+                  </button>
+                ) : (
+                  <button type="button" className="primary" disabled>
+                    {selectedBundleOffer.status === "coming_soon" ? "新品預告・敬請期待" : "暫不可購買"}
+                  </button>
+                )
               } />
 
-              {getBundleRelatedProducts(selectedBundleOffer).length > 0 ? (
+              {selectedBundleOffer.status === "active" && getBundleRelatedProducts(selectedBundleOffer).length > 0 ? (
                 <section className="detail-info-block">
                   <div className="related-heading related-heading-v22">
                     <h3>你可能也會喜歡</h3>

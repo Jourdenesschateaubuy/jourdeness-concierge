@@ -17,7 +17,7 @@ type Offer = {
   usage?: string | null;
 };
 
-export default function V4BundleDetail({offer, action}: {offer: Offer; action: ReactNode}) {
+export default function V4BundleDetail({offer, action, preview = false}: {offer: Offer; action: ReactNode; preview?: boolean}) {
   return <>
     <div className="detail-title-row commerce-detail-title-v21">
       <div>
@@ -27,7 +27,7 @@ export default function V4BundleDetail({offer, action}: {offer: Offer; action: R
           </p>
 
           <span className="detail-commerce-badge">
-            組合優惠
+            {preview ? "新品預告" : "組合優惠"}
           </span>
         </div>
 
@@ -43,10 +43,10 @@ export default function V4BundleDetail({offer, action}: {offer: Offer; action: R
 
     <section
       className="detail-price-hero-v273"
-      aria-label="優惠價格"
+      aria-label={preview ? "預告價格" : "優惠價格"}
     >
       <div>
-        <p>優惠價格</p>
+        <p>{preview ? "預告價格" : "優惠價格"}</p>
 
         {offer.cardOriginalPriceText ? (
           <span className="original-price">
@@ -98,7 +98,7 @@ export default function V4BundleDetail({offer, action}: {offer: Offer; action: R
       ) : null}
     </section>
 
-    <section
+    {!preview && <section
       className="detail-service-grid-v21"
       aria-label="購買服務提醒"
     >
@@ -116,7 +116,7 @@ export default function V4BundleDetail({offer, action}: {offer: Offer; action: R
         <strong>LINE 確認</strong>
         <span>庫存效期確認</span>
       </div>
-    </section>
+    </section>}
 
     {/* Bundle Offer 03-07 */}
 

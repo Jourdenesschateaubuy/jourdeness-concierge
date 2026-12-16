@@ -35,6 +35,8 @@ function revalidateCatalogPaths() {
   revalidatePath("/admin/categories");
   revalidatePath("/admin/products");
   revalidatePath("/admin/products/new");
+  revalidatePath("/admin/bundle-offers");
+  revalidatePath("/admin/homepage-studio");
   revalidatePath("/");
 }
 
@@ -117,9 +119,13 @@ export async function saveSeriesOrderAction(
   revalidateCatalogPaths();
 }
 
-export async function changeCategoryProductsAction(categoryId: number, productIds: number[], operation: "add" | "remove") {
+export async function changeCategoryProductsAction(categoryId: number, productIds: number[], operation: "add" | "remove", bundleOfferIds: number[] = []) {
   await requireAdmin();
-  await changeCategoryProducts(categoryId, productIds, operation);
+  await changeCategoryProducts(categoryId, productIds, operation, bundleOfferIds);
   revalidateCatalogPaths();
   for (const id of productIds) revalidatePath(`/admin/products/${id}/edit`);
+  for (const id of bundleOfferIds) {
+    revalidatePath(`/admin/bundle-offers/${id}`);
+    revalidatePath(`/admin/bundle-offers/${id}/card`);
+  }
 }

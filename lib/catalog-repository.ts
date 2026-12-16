@@ -185,6 +185,12 @@ export async function updateCatalogCategoryName(id: number, name: string) {
         [oldName, cleanName]
       );
 
+      await client.query(
+        `UPDATE bundle_offers SET storefront_category = $2, updated_at = NOW()
+         WHERE storefront_category = $1`,
+        [oldName, cleanName]
+      );
+
       await client.query("COMMIT");
       return mapCategory(result.rows[0]);
     } catch (error) {
@@ -260,7 +266,11 @@ export async function deleteCatalogCategory(id: number) {
         }
       }
       // Bundle offers have independent text classification. Refuse deletion rather than silently move them.
-      const bundles = await client.query(`SELECT id FROM bundle_offers WHERE storefront_category=$1 LIMIT 1`,[target.name]);
+      const bundles = await client.query(`
+        SELECT id FROM bundle_offers WHERE storefront_category=$1
+        UNION ALL
+        SELECT bundle_offer_id FROM bundle_offer_catalog_categories WHERE category_id=$2
+        LIMIT 1`,[target.name,id]);
       if (bundles.rows.length) throw new Error("此分類仍有組合優惠，請先調整組合優惠的分類；商品不需刪除。");
       await client.query(`DELETE FROM catalog_series WHERE category_id=$1`,[id]);
       await client.query(`DELETE FROM catalog_categories WHERE id=$1`,[id]);
@@ -353,6 +363,12 @@ export async function updateCatalogSeriesName(id: number, name: string) {
          SET series = $3, updated_at = NOW()
          WHERE series = $2
            AND storefront_category = $1`,
+        [row.category_name, row.name, cleanName]
+      );
+
+      await client.query(
+        `UPDATE bundle_offers SET series=$3, updated_at=NOW()
+         WHERE storefront_category=$1 AND series=$2`,
         [row.category_name, row.name, cleanName]
       );
 
@@ -693,10 +709,34 @@ export async function replaceProductCatalogCategories(
   });
 }
 
-// UX-09B: edit membership without deleting product records.
-export async function changeCategoryProducts(categoryId: number, productIds: number[], operation: "add" | "remove") {
-  if (!Number.isSafeInteger(categoryId) || categoryId <= 0 || !Array.isArray(productIds) || !productIds.length || productIds.length > 500 || productIds.some(id => !Number.isSafeInteger(id) || id <= 0) || !["add", "remove"].includes(operation)) throw new Error("分類操作資料無效");
+// UX-10: primary bundle classification plus additional category links.
+export async function getBundleCatalogCategoryAssignments(options?: { activeOnly?: boolean }) {
+  const result = await dbQuery<{bundle_offer_id: number | string; category_id: number | string; category_name: string}>(`
+    SELECT b.id AS bundle_offer_id, c.id AS category_id, c.name AS category_name
+    FROM bundle_offers b JOIN catalog_categories c ON c.name=b.storefront_category
+    ${options?.activeOnly ? "WHERE c.is_active=TRUE" : ""}
+    UNION
+    SELECT l.bundle_offer_id, c.id AS category_id, c.name AS category_name
+    FROM bundle_offer_catalog_categories l JOIN catalog_categories c ON c.id=l.category_id
+    ${options?.activeOnly ? "WHERE c.is_active=TRUE" : ""}
+    ORDER BY bundle_offer_id, category_id
+  `);
+  return result.rows.map(row => ({
+    bundleOfferId: Number(row.bundle_offer_id),
+    categoryId: Number(row.category_id),
+    categoryName: row.category_name,
+  }));
+}
+
+// General products and bundle offers share one transaction, but IDs remain distinct.
+export async function changeCategoryProducts(categoryId: number, productIds: number[], operation: "add" | "remove", bundleOfferIds: number[] = []) {
+  if (!Number.isSafeInteger(categoryId) || categoryId <= 0 ||
+      !Array.isArray(productIds) || !Array.isArray(bundleOfferIds) ||
+      productIds.length + bundleOfferIds.length === 0 || productIds.length + bundleOfferIds.length > 500 ||
+      [...productIds, ...bundleOfferIds].some(id => !Number.isSafeInteger(id) || id <= 0) ||
+      !["add", "remove"].includes(operation)) throw new Error("分類操作資料無效");
   const ids = [...new Set(productIds)].sort((a,b)=>a-b);
+  const offerIds = [...new Set(bundleOfferIds)].sort((a,b)=>a-b);
   return withDbClient(async client => {
     await client.query("BEGIN");
     try {
@@ -719,6 +759,44 @@ export async function changeCategoryProducts(categoryId: number, productIds: num
         }
         if (operation === "remove") await client.query(`DELETE FROM product_catalog_categories WHERE product_id=$1 AND category_id=$2`,[product.id,categoryId]);
         for (const id of membership) await client.query(`INSERT INTO product_catalog_categories(product_id,category_id) VALUES($1,$2) ON CONFLICT(product_id,category_id) DO NOTHING`,[product.id,id]);
+      }
+      const offers = await client.query<{id: number | string; name: string; storefront_category: string | null; series: string | null; status: string}>(
+        `SELECT id,name,storefront_category,series,status FROM bundle_offers
+         WHERE id=ANY($1::bigint[]) ORDER BY id FOR UPDATE`, [offerIds]
+      );
+      if (offers.rows.length !== offerIds.length) throw new Error("部分組合優惠不存在，請重新整理");
+      for (const offer of offers.rows) {
+        const primary = offer.storefront_category?.trim();
+        if (operation === "add") {
+          if (!primary) {
+            const validSeries = offer.series && await client.query(
+              `SELECT id FROM catalog_series WHERE category_id=$1 AND name=$2`, [categoryId, offer.series]
+            );
+            await client.query(`UPDATE bundle_offers SET storefront_category=$2, series=$3, updated_at=NOW() WHERE id=$1`,
+              [offer.id, target.name, validSeries && validSeries.rows.length ? offer.series : null]);
+            await client.query(`DELETE FROM bundle_offer_catalog_categories WHERE bundle_offer_id=$1 AND category_id=$2`, [offer.id, categoryId]);
+          } else if (primary !== target.name) {
+            await client.query(`INSERT INTO bundle_offer_catalog_categories(bundle_offer_id,category_id)
+              VALUES($1,$2) ON CONFLICT(bundle_offer_id,category_id) DO NOTHING`, [offer.id, categoryId]);
+          }
+        } else {
+          await client.query(`DELETE FROM bundle_offer_catalog_categories WHERE bundle_offer_id=$1 AND category_id=$2`, [offer.id, categoryId]);
+          if (primary === target.name) {
+            const remaining = await client.query<{id: number | string; name: string}>(
+              `SELECT c.id,c.name FROM bundle_offer_catalog_categories l JOIN catalog_categories c ON c.id=l.category_id
+               WHERE l.bundle_offer_id=$1 AND c.is_active=TRUE ORDER BY c.sort_order,c.id LIMIT 1`, [offer.id]);
+            const next = remaining.rows[0];
+            if (!next && offer.status === "active") {
+              throw new Error(`「${offer.name}」仍在上架中，請先加入另一個啟用分類，再移除主分類。`);
+            }
+            const validSeries = next && offer.series && await client.query(
+              `SELECT id FROM catalog_series WHERE category_id=$1 AND name=$2`, [next.id, offer.series]
+            );
+            await client.query(`UPDATE bundle_offers SET storefront_category=$2, series=$3, updated_at=NOW() WHERE id=$1`,
+              [offer.id, next?.name ?? null, validSeries && validSeries.rows.length ? offer.series : null]);
+            if (next) await client.query(`DELETE FROM bundle_offer_catalog_categories WHERE bundle_offer_id=$1 AND category_id=$2`, [offer.id, next.id]);
+          }
+        }
       }
       await client.query("COMMIT");
     } catch(error) { await client.query("ROLLBACK"); throw error; }

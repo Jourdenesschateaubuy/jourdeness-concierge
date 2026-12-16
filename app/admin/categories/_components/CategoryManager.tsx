@@ -22,6 +22,7 @@ import {
 import styles from "./category-manager.module.css";
 
 type CategoryProduct = {
+  targetType: "product" | "bundle_offer";
   id: number;
   displayCode: string;
   name: string;
@@ -37,6 +38,10 @@ type Props = {
   series: CatalogSeries[];
   products: CategoryProduct[];
 };
+
+function contentKey(item: CategoryProduct) {
+  return `${item.targetType}:${item.id}`;
+}
 
 function productStatusLabel(status: string) {
   switch (status) {
@@ -82,7 +87,8 @@ export default function CategoryManager({
   const [dragSeriesId, setDragSeriesId] = useState<number | null>(null);
   const [pickerId, setPickerId] = useState<number|null>(null);
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<number[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [contentType, setContentType] = useState<"all" | "product" | "bundle_offer">("all");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -131,7 +137,7 @@ export default function CategoryManager({
         if (
           !list.some(
             (item) =>
-              item.id === product.id
+              contentKey(item) === contentKey(product)
           )
         ) {
           list.push(product);
@@ -302,7 +308,7 @@ export default function CategoryManager({
                 >
                   <strong>{category.name}</strong>
                   <small>
-                    {children.length} 個細項・{category.productCount ?? 0} 個商品
+                    {children.length} 個細項・{categoryProducts.length} 個內容
                   </small>
                 </button>
 
@@ -419,7 +425,7 @@ export default function CategoryManager({
                           </span>
                           {item.name}
                         </strong>
-                        <small>{item.productCount ?? 0} 個商品</small>
+                        <small>{(item.productCount ?? 0) + categoryProducts.filter(p => p.targetType === "bundle_offer" && p.storefrontCategory === category.name && p.series === item.name).length} 個內容</small>
                         <span
                           className={`${styles.status} ${
                             item.isActive ? styles.active : ""
@@ -508,7 +514,7 @@ export default function CategoryManager({
                             fontSize: 13,
                           }}
                         >
-                          可直接加入現有商品或解除分類關聯，不會刪除商品。
+                          可直接加入一般商品與組合優惠，解除分類關聯不會刪除商品。組合優惠可保留原主分類。
                         </div>
                       </div>
 
@@ -521,13 +527,31 @@ export default function CategoryManager({
                       </strong>
                     </div>
 
-                    <button type="button" disabled={isPending || !category.isActive} onClick={()=>{setPickerId(pickerId===category.id?null:category.id);setQuery("");setPicked([]);}}>＋ 新增商品</button>
+                    <button type="button" disabled={isPending || !category.isActive} onClick={()=>{setPickerId(pickerId===category.id?null:category.id);setQuery("");setPicked([]);setContentType("all");}}>＋ 新增商品／組合</button>
                     {pickerId===category.id && <div style={{display:"grid",gap:8,padding:12,margin:"12px 0",border:"1px solid #E5D9C7",borderRadius:10,background:"#FFFCF7"}}>
-                      <input aria-label="搜尋現有商品" placeholder="搜尋商品名稱或編號" value={query} onChange={e=>setQuery(e.target.value)} />
+                      <select aria-label="內容類型" value={contentType} disabled={isPending} onChange={e => setContentType(e.target.value as typeof contentType)}>
+                        <option value="all">類型：全部</option>
+                        <option value="product">類型：一般商品</option>
+                        <option value="bundle_offer">類型：組合優惠</option>
+                      </select>
+                      <input aria-label="搜尋現有商品或組合優惠" placeholder="搜尋商品或組合優惠名稱／編號" value={query} onChange={e=>setQuery(e.target.value)} />
                       <div style={{maxHeight:320,overflowY:"auto",display:"grid",gap:8}}>
-                        {products.filter(p=>!categoryProducts.some(c=>c.id===p.id)&&`${p.displayCode} ${p.name}`.toLowerCase().includes(query.trim().toLowerCase())).map(p=><label key={p.id} style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={picked.includes(p.id)} disabled={isPending} onChange={e=>setPicked(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/>{p.displayCode} {p.name}</label>)}
+                        {products.filter(p => !categoryProducts.some(c => contentKey(c) === contentKey(p)) &&
+                          (contentType === "all" || p.targetType === contentType) &&
+                          `${p.displayCode} ${p.name}`.toLowerCase().includes(query.trim().toLowerCase()))
+                          .map(p => <label key={contentKey(p)} style={{display:"flex",alignItems:"center",gap:8}}>
+                            <input type="checkbox" checked={picked.includes(contentKey(p))} disabled={isPending}
+                              onChange={e => setPicked(old => e.target.checked ? [...old,contentKey(p)] : old.filter(key => key !== contentKey(p)))}/>
+                            {p.targetType === "bundle_offer" ? "[組合優惠]" : "[一般商品]"} {p.displayCode} {p.name}（{productStatusLabel(p.status)}）
+                          </label>)}
                       </div>
-                      <button type="button" disabled={isPending||!picked.length} onClick={()=>run(async()=>{await changeCategoryProductsAction(category.id,picked,"add");setPickerId(null);setPicked([]);},"商品已加入分類")}>加入已選 {picked.length} 件商品</button>
+                      <button type="button" disabled={isPending||!picked.length} onClick={() => run(async () => {
+                        const selected = products.filter(p => picked.includes(contentKey(p)));
+                        await changeCategoryProductsAction(category.id,
+                          selected.filter(p => p.targetType === "product").map(p => p.id), "add",
+                          selected.filter(p => p.targetType === "bundle_offer").map(p => p.id));
+                        setPickerId(null); setPicked([]);
+                      }, "內容已加入分類")}>加入已選 {picked.length} 件內容</button>
                     </div>}
                     {categoryProducts.length === 0 ? (
                       <div
@@ -553,7 +577,7 @@ export default function CategoryManager({
                         {categoryProducts.map(
                           (product) => (
                             <div
-                              key={product.id}
+                              key={contentKey(product)}
                               style={{
                                 display: "grid",
                                 gridTemplateColumns:
@@ -577,6 +601,11 @@ export default function CategoryManager({
 
                               <strong>
                                 {product.name}
+                                {product.targetType === "bundle_offer" && (
+                                  <small style={{display:"block",color:"#8b2940"}}>
+                                    組合優惠・{product.storefrontCategory === category.name ? "主分類" : "附加分類"}
+                                  </small>
+                                )}
                               </strong>
 
                               <span
@@ -585,8 +614,8 @@ export default function CategoryManager({
                                   fontSize: 13,
                                 }}
                               >
-                                {product.series ||
-                                  "未指定系列"}
+                                {product.targetType === "bundle_offer" && product.storefrontCategory !== category.name
+                                  ? "—" : product.series || "未指定系列"}
                               </span>
 
                               <span
@@ -599,7 +628,7 @@ export default function CategoryManager({
                                   product.status
                                 )}
                               </span>
-                              <button type="button" className={styles.deleteButton} disabled={isPending} onClick={()=>{if(window.confirm(`將「${product.name}」從此分類移除？商品本身會保留。`)) run(()=>changeCategoryProductsAction(category.id,[product.id],"remove"),"商品已移除分類");}}>移除</button>
+                              <button type="button" className={styles.deleteButton} disabled={isPending} onClick={()=>{if(window.confirm(`將「${product.name}」從此分類移除？商品本身會保留。`)) run(()=>changeCategoryProductsAction(category.id,product.targetType === "product" ? [product.id] : [],"remove",product.targetType === "bundle_offer" ? [product.id] : []),"內容已移除分類");}}>移除</button>
                             </div>
                           )
                         )}

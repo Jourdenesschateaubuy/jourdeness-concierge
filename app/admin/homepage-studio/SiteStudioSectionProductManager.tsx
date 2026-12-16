@@ -586,14 +586,9 @@ export default function SiteStudioSectionProductManager({
             類型：一般商品
           </option>
 
-          {bundleOffers.length >
-          0 ? (
-            <option
-              value="bundle_offer"
-            >
-              類型：組合優惠
-            </option>
-          ) : null}
+          <option value="bundle_offer">
+            類型：組合優惠
+          </option>
         </select>
 
         <select
@@ -625,6 +620,10 @@ export default function SiteStudioSectionProductManager({
                 {option.displayCode}
                 {"｜"}
                 {option.title}
+                {option.targetType === "bundle_offer" && option.status !== "active"
+                  ? option.status === "coming_soon" && section.key === "comingSoon"
+                    ? "｜新品預告（不可購買）" : "｜尚未上架（此區塊不顯示）"
+                  : ""}
                 {option.meta
                   ? "｜" +
                     option.meta
