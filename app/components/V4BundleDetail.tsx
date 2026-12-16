@@ -22,9 +22,11 @@ export default function V4BundleDetail({offer, action, preview = false}: {offer:
     <div className="detail-title-row commerce-detail-title-v21">
       <div>
         <div className="detail-commerce-badge-row">
-          <p className="series-label">
-            {offer.series || "組合優惠"}
-          </p>
+          {(offer.series?.trim() || "組合優惠") !== (preview ? "新品預告" : "組合優惠") && (
+            <p className="series-label">
+              {offer.series?.trim() || "組合優惠"}
+            </p>
+          )}
 
           <span className="detail-commerce-badge">
             {preview ? "新品預告" : "組合優惠"}
