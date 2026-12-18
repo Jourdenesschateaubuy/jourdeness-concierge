@@ -108,9 +108,9 @@ function requestedSalesMode(formData: FormData) {
 }
 
 function guardSalesModeActivation(mode: ProductSalesMode | undefined, existing?: ProductSalesMode) {
-  // G7.3 temporary activation gate: remove only after public and order guards are installed.
-  if (mode === "display_only" && existing !== "display_only") {
-    throw new Error("僅展示模式尚未開放儲存，請待 G7 權限防護完成。");
+  // UX11: new SPA records are allowed, but converting existing items is intentionally blocked.
+  if (existing !== undefined && mode !== undefined && mode !== existing) {
+    throw new Error("不可直接切換既有商品銷售模式；請建立對應類型的商品。");
   }
 }
 
@@ -147,10 +147,11 @@ function productInputFromForm(
     throw new Error("售價請填入大於 0 的整數");
   }
 
-  const price = salePriceAmount ? formatStandardPriceText(salePriceAmount, category) : "";
+  const price = salePriceAmount ? (effectiveMode === "display_only" ? String(salePriceAmount) : formatStandardPriceText(salePriceAmount, category)) : "";
 
   return {
     salesMode,
+    spaPricePublic: effectiveMode === "display_only" && !!salePriceAmount && formData.get("spaPricePublic") === "yes",
     sku: optionalString(formData, "sku"),
     name,
     category,
@@ -185,9 +186,10 @@ function productInputFromForm(
 export async function createProductAction(formData: FormData) {
   await requireAdmin();
 
-  const product = await createDatabaseProduct(
-    productInputFromForm(formData)
-  );
+  const input = productInputFromForm(formData);
+  // Fail closed: new SPA records always start inactive, even for crafted requests.
+  if (input.salesMode === "display_only") input.status = "inactive";
+  const product = await createDatabaseProduct(input);
 
   await replaceProductCatalogCategories(
     product.id,
@@ -365,14 +367,17 @@ export async function updateProductEditorAction(
 
     const product = await updateDatabaseProductPartial(id, {
       salesMode,
+      spaPricePublic: effectiveMode === "display_only" && !!salePriceAmount && formData.get("spaPricePublic") === "yes",
       name,
+      ...(effectiveMode === "display_only" && formData.has("cardSubtitle")
+        ? { cardSubtitle: stringValue(formData, "cardSubtitle") } : {}),
       originalPriceAmount: originalPriceAmount ?? null,
       originalPrice: formatOriginalPriceText(originalPriceAmount) ?? "",
       promotionText: promotionText ?? null,
       ...(salePriceAmount
         ? {
             salePriceAmount,
-            price: formatStandardPriceText(
+            price: effectiveMode === "display_only" ? String(salePriceAmount) : formatStandardPriceText(
               salePriceAmount,
               existingProduct.category
             ),

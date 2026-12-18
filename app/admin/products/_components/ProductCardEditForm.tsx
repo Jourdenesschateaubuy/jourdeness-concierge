@@ -1,4 +1,7 @@
 "use client";
+import SpaPriceField from "./SpaPriceField";
+import { normalizeMoneyAmount as readSpaPrice } from "../../../../lib/product-pricing";
+import { spaMoney } from "../../../../lib/product-sales-mode";
 import SalesModeField from "./SalesModeField";
 import SpaPublicCopyWarning from "./SpaPublicCopyWarning";
 import type { ProductSalesMode } from "../../../../lib/product-sales-mode";
@@ -223,6 +226,7 @@ export default function ProductCardEditForm({
   initialCategoryIds,
 }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [spaPublic, setSpaPublic] = useState(product?.spaPricePublic === true);
   const [salesMode, setSalesMode] = useState<ProductSalesMode>(product.salesMode);
   const [imageUploading, setImageUploading] = useState(false);
 
@@ -244,6 +248,7 @@ export default function ProductCardEditForm({
   const [draggingGalleryIndex, setDraggingGalleryIndex] =
     useState<number | null>(null);
 
+  const [cardSubtitle, setCardSubtitle] = useState(product?.cardSubtitle ?? "");
   const [name, setName] = useState(product.name ?? "");
   const [originalPrice, setOriginalPrice] = useState(
     String(
@@ -255,7 +260,7 @@ export default function ProductCardEditForm({
     Boolean((product.originalPrice ?? "").trim())
   );
   const [price, setPrice] = useState(
-    normalizeSellingPriceInput(product.price ?? "")
+    product.salesMode === "display_only" ? String(product.salePriceAmount ?? "") : normalizeSellingPriceInput(product.price ?? "")
   );
   const [status, setStatus] = useState<ProductStatus>(
     product.status ?? "active"
@@ -270,6 +275,8 @@ export default function ProductCardEditForm({
     product.expiryNote ?? ""
   );
   const [intro, setIntro] = useState(product.intro ?? "");
+  const spaValue = readSpaPrice(price);
+  const spaPreview = salesMode === "display_only" && spaPublic && spaValue ? spaMoney(spaValue) : undefined;
   const [priceNote, setPriceNote] = useState(
     product.promotionText ?? product.priceNote ?? ""
   );
@@ -359,11 +366,6 @@ return (
         type="hidden"
         name="description"
         value={product.description ?? ""}
-      />
-      <input
-        type="hidden"
-        name="cardSubtitle"
-        value={product.cardSubtitle ?? ""}
       />
       <input
         type="hidden"
@@ -678,7 +680,17 @@ return (
               />
             </label>
 
+            {salesMode === "display_only" && (
+              <label>
+                <span>商品卡副標</span>
+                <input name="cardSubtitle" value={cardSubtitle}
+                  placeholder="例如 10g" onChange={event => setCardSubtitle(event.target.value)} />
+              </label>
+            )}
             <SalesModeField value={salesMode} onChange={setSalesMode} />
+            {salesMode === "display_only" ? (
+              <SpaPriceField price={price} setPrice={setPrice} visible={spaPublic} setVisible={setSpaPublic} />
+            ) : <>
             <label className={styles.priceToggle}>
               <span>
                 <input
@@ -749,6 +761,7 @@ return (
               />
             </label>
 
+            </>}
             <label>
               <span>商品狀態</span>
               <select
@@ -1187,19 +1200,19 @@ return (
       <aside className={styles.workspacePreview}>
         <V4PreviewWorkspace>
           {tab === "detail" ? <V4DetailDraft
-            displayOnly={salesMode !== "retail"}
+            displayOnly={salesMode !== "retail"} spaPrice={spaPreview}
             id={product.id} name={name} image={primaryImage} gallery={gallery} status={status}
             originalPrice={showOriginalPrice ? originalPrice : ""} price={price} priceNote={priceNote}
             spec={spec} expiry={expiryNote} expiring={false} expiryPrimary={expiryNote}
             intro={intro || product.description || ""} features={features} suitableFor={suitableFor}
             expandedInfo={expandedInfo} usage={usage} category={category}
-          /> : <V4CardDraft displayOnly={salesMode !== "retail"} name={name} image={primaryImage} status={status}
+          /> : <V4CardDraft subtitle={cardSubtitle} displayOnly={salesMode !== "retail"} spaPrice={spaPreview} name={name} image={primaryImage} status={status}
             price={price ? formatSellingPricePreview(price, category) : ""}
             originalPrice={showOriginalPrice && originalPrice ? formatOriginalPricePreview(originalPrice) : undefined} />}
       </V4PreviewWorkspace>
       </aside>
       <div className={styles.actions}>
-        <Link href="/admin">返回管理</Link>
+        <Link href={product.salesMode === "display_only" ? "/admin/products?type=spa" : "/admin/products"}>返回商品管理</Link>
 
         <SaveChangesButton
           imageUploading={imageUploading}

@@ -10,6 +10,7 @@ export type ProductStatus =
   | "sold_out";
 
 export type DatabaseProduct = Product & {
+  spaPricePublic?: boolean;
   salesMode: ProductSalesMode;
   displayCode: string;
   sku?: string;
@@ -20,6 +21,7 @@ export type DatabaseProduct = Product & {
 };
 
 export type ProductWriteInput = {
+  spaPricePublic?: boolean;
   salesMode?: ProductSalesMode;
   sku?: string;
   name: string;
@@ -51,6 +53,7 @@ export type ProductWriteInput = {
 };
 
 type ProductRow = {
+  spa_price_public: boolean;
   sales_mode: ProductSalesMode;
   id: number;
   display_code: string;
@@ -93,6 +96,7 @@ function rowToProduct(row: ProductRow): DatabaseProduct {
   return {
     id: row.id,
     displayCode: row.display_code,
+    spaPricePublic: row.sales_mode === "display_only" && row.spa_price_public === true,
     salesMode: readProductSalesMode(row.sales_mode),
     sku: optional(row.sku),
     name: row.name,
@@ -205,12 +209,12 @@ export async function createDatabaseProduct(
             card_name, card_subtitle, spec, intro, price_note,
             expiry_note, internal_expiry_date,
             features, suitable_for, usage, notice, gallery,
-            expanded_info, status, sort_order, sales_mode, updated_at
+            expanded_info, status, sort_order, sales_mode, spa_price_public, updated_at
           )
           VALUES (
             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
             $18,$19,$20,$21,$22::jsonb,$23::jsonb,$24,$25,$26::jsonb,
-            $27::jsonb,$28,$29,$30,NOW()
+            $27::jsonb,$28,$29,$30,$31,NOW()
           )
           RETURNING *
         `,
@@ -245,6 +249,7 @@ export async function createDatabaseProduct(
           input.status,
           input.sortOrder,
           validateProductSalesMode(input.salesMode) ?? "retail",
+          input.salesMode === "display_only" && input.spaPricePublic === true && Boolean(salePriceAmount),
         ]
       );
 
@@ -279,11 +284,11 @@ export async function updateDatabaseProduct(
         category = $4,
         series = $5,
         storefront_category = COALESCE($6, storefront_category),
-        sale_price_amount = $7,
+        sale_price_amount = CASE WHEN sales_mode = 'display_only' AND $30::boolean IS NULL THEN sale_price_amount ELSE $7::int END,
         original_price_amount = $8,
         promotion_text = $9,
         original_price = $10,
-        price = $11,
+        price = CASE WHEN sales_mode = 'display_only' AND $30::boolean IS NULL THEN price ELSE $11 END,
         image = $12,
         description = $13,
         card_name = $14,
@@ -302,6 +307,9 @@ export async function updateDatabaseProduct(
         status = $27,
         sort_order = $28,
         sales_mode = COALESCE($29::text, sales_mode),
+        spa_price_public = CASE WHEN sales_mode = 'display_only' AND $30::boolean IS NULL THEN spa_price_public
+          WHEN sales_mode = 'display_only' AND $7::int > 0
+          THEN COALESCE($30::boolean, spa_price_public) ELSE false END,
         updated_at = NOW()
       WHERE id = $1
       RETURNING *
@@ -336,6 +344,7 @@ export async function updateDatabaseProduct(
       input.status,
       input.sortOrder,
       validateProductSalesMode(input.salesMode) ?? null,
+      input.spaPricePublic ?? null,
     ]
   );
 
@@ -363,6 +372,7 @@ export async function updateDatabaseProductPartial(
 
   const input: ProductWriteInput = {
     salesMode: patch.salesMode,
+    spaPricePublic: patch.spaPricePublic,
     sku: patch.sku !== undefined ? patch.sku : existing.sku,
     name: patch.name !== undefined ? patch.name : existing.name,
     category:

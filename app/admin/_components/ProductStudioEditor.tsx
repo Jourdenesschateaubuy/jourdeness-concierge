@@ -295,7 +295,10 @@ export default function ProductStudioEditor({
     setError("");
 
     try {
-      const requestBody = {
+      const requestBody = form.salesMode !== "retail" ? {
+        salesMode: form.salesMode, cardName: form.cardName, cardSubtitle: form.cardSubtitle,
+        status: form.status, image: form.image,
+      } : {
         ...form,
         originalPrice:
           normalizeMoneyForPreview(
@@ -524,6 +527,7 @@ export default function ProductStudioEditor({
           </label>
 
           <SalesModeField value={form.salesMode} disabled={saving} onChange={(value) => { setForm(current => current ? { ...current, salesMode: value } : current); setMessage(""); setError(""); }} />
+          {form.salesMode !== "retail" ? <a href={`/admin/products/${productId}/edit`}>設定 SPA 價格與購買權限</a> : <>
           <div className={styles.priceGrid}>
             <label className={styles.field}>
               <span>{form.salesMode === "retail" ? "原價" : "內部原價"}</span>
@@ -581,6 +585,7 @@ export default function ProductStudioEditor({
             />
           </label>
 
+          </>}
           <label className={styles.field}>
             <span>顯示狀態</span>
             <select

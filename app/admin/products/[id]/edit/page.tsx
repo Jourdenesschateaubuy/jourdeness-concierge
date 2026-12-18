@@ -50,7 +50,7 @@ export default async function EditProductPage({
           <p className={styles.eyebrow}>
             {product.displayCode} · PRODUCT EDITOR
           </p>
-          <h1>編輯一般商品</h1>
+          <h1>{product.salesMode === "display_only" ? "編輯 SPA 商品" : "編輯一般商品"}</h1>
           <p>
             內部資料庫 ID #{product.id} 保留不變；後台以 {product.displayCode} 管理。
           </p>

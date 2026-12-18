@@ -255,9 +255,9 @@ export async function PATCH(
   if ("salesMode" in body && !isProductSalesMode(body.salesMode)) {
     return NextResponse.json({ error: "商品銷售模式不正確" }, { status: 400 });
   }
-  // G7.3 temporary activation gate.
-  if (body.salesMode === "display_only" && existingProduct.salesMode !== "display_only") {
-    return NextResponse.json({ error: "僅展示模式尚未開放儲存，請待 G7 權限防護完成。" }, { status: 409 });
+  // UX11: never change an existing record between retail and private-price SPA.
+  if (isProductSalesMode(body.salesMode) && body.salesMode !== existingProduct.salesMode) {
+    return NextResponse.json({ error: "不可直接切換既有商品銷售模式；請建立對應類型的商品。" }, { status: 409 });
   }
   const effectiveMode = isProductSalesMode(body.salesMode) ? body.salesMode : existingProduct.salesMode;
   const nextProduct = {
@@ -265,6 +265,12 @@ export async function PATCH(
     salesMode: isProductSalesMode(body.salesMode) ? body.salesMode : undefined,
   } as Record<string, unknown>;
 
+  if (effectiveMode === "display_only") {
+    nextProduct.spaPricePublic = undefined;
+    if (["price","originalPrice","priceNote","promotionText","salePriceAmount","originalPriceAmount","spaPricePublic"].some(k => k in body)) {
+      return NextResponse.json({error: "請至商品管理設定 SPA 價格。"}, {status: 400});
+    }
+  }
   for (const field of editableStringFields) {
     if (!(field in body)) continue;
 

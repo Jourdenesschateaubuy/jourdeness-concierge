@@ -304,14 +304,14 @@ async function validateProducts(
     `
       SELECT id
       FROM products
-      WHERE id = ANY($1::int[])
+      WHERE id = ANY($1::int[]) AND sales_mode = 'retail'
     `,
     [uniqueIds]
   );
 
   if (result.rows.length !== uniqueIds.length) {
     throw new Error(
-      "組合優惠包含不存在的商品。"
+      "組合優惠包含不存在或非零售商品（SPA 不可加入組合）。"
     );
   }
 }

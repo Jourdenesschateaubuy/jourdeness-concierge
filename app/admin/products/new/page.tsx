@@ -24,6 +24,8 @@ export default async function NewProductPage({
     redirect("/admin/bundle-offers/new");
   }
 
+  const spa = params.type === "spa";
+
   const [
     catalogCategories,
     catalogSeries,
@@ -37,22 +39,24 @@ export default async function NewProductPage({
       <header className={styles.pageHeader}>
         <div>
           <p className={styles.eyebrow}>
-            "NEW PRODUCT"
+            {spa ? "NEW SPA PRODUCT" : "NEW PRODUCT"}
           </p>
 
           <h1>
-            "新增一般商品"
+            {spa ? "新增 SPA 商品" : "新增一般商品"}
           </h1>
 
           <p>
-            {"建立一般商品主資料。系統會自動分配 P-xxxx 商品編號，內部資料庫 ID 保留自動產生。"}
+            {spa ? "SPA 商品先以草稿建立，沿用 P-xxxx 編號。價格可留空。" : "建立一般商品主資料。系統會自動分配 P-xxxx 商品編號，內部資料庫 ID 保留自動產生。"}
           </p>
         </div>
       </header>
 
       <ProductForm
         action={createProductAction}
-        submitLabel="建立一般商品"
+        submitLabel={spa ? "建立 SPA 草稿" : "建立一般商品"}
+        key={spa ? "spa" : "retail"}
+        initialSalesMode={spa ? "display_only" : "retail"}
         catalogCategories={catalogCategories}
         catalogSeries={catalogSeries}
       />

@@ -426,3 +426,25 @@
   transform: none !important;
   filter: none !important;
 }
+
+.card:global(.commerce-product-card.compact-commerce-card-v350) .withSubtitle {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0;
+  max-height: none !important;
+}
+.card .withSubtitle .spaSubtitle {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  width: 100%;
+  text-align: left;
+  color: #756458;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 400;
+}

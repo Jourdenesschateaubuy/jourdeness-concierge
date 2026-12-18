@@ -1,3 +1,4 @@
+import { spaAmount, spaMoney } from "../../../../lib/product-sales-mode";
 import { NextResponse } from "next/server";
 import {
   getCatalogCategories,
@@ -76,6 +77,7 @@ export async function GET() {
     const products = databaseProducts
       .filter((product) => product.status !== "inactive")
       .map((product) => {
+        const amount = spaAmount(product.salesMode, product.spaPricePublic, product.salePriceAmount);
         const retail = product.salesMode === "retail";
         const text = (value: string | null | undefined) =>
           retail ? value : spaPublicText(value);
@@ -108,7 +110,8 @@ export async function GET() {
           expandedInfo: retail ? product.expandedInfo : (product.expandedInfo ?? []).filter(
             item => !hasSpaPriceCopy(item.title) && !hasSpaPriceCopy(item.content)
           ),
-          price: retail ? product.price : "",
+          price: retail ? product.price : amount ? spaMoney(amount) : "",
+          ...(amount ? { spaPricePublic: true, salePriceAmount: amount } : {}),
           ...(retail ? {
             salePriceAmount: product.salePriceAmount,
             originalPriceAmount: product.originalPriceAmount,

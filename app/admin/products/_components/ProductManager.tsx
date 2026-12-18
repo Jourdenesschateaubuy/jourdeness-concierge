@@ -49,11 +49,12 @@ const statusLabel: Record<ProductStatus, string> = {
   sold_out: "售罄",
 };
 
-type ManagerTab = "standard" | "combo";
+type ManagerTab = "standard" | "combo" | "spa";
 
 const managerTabLabel: Record<ManagerTab, string> = {
   standard: "一般商品",
   combo: "組合優惠",
+  spa: "SPA 商品",
 };
 
 function SortableProductRow({
@@ -155,13 +156,13 @@ function SortableProductRow({
 
       <td>
         <div className={styles.priceCell}>
-          {product.originalPrice && <small>{product.originalPrice}</small>}
-          <strong>{product.price}</strong>
+          {product.salesMode === "retail" && product.originalPrice && <small>{product.originalPrice}</small>}
+          <strong>{product.salesMode === "retail" ? product.price : product.salePriceAmount ? "NT$" + product.salePriceAmount.toLocaleString("en-US") : "未設定"}</strong>
         </div>
       </td>
 
       <td>
-        <span className={styles.muted}>{product.salesMode === "retail" ? "一般零售" : "僅展示"}</span>
+        <span className={styles.muted}>{product.salesMode === "retail" ? "一般零售" : product.spaPricePublic && product.salePriceAmount ? "SPA・公開價格" : "SPA・僅展示"}</span>
       </td>
 
       <td>
@@ -258,13 +259,15 @@ type BundleOfferForManager = {
 export default function ProductManager({
   products,
   bundleOffers,
+  initialType = "standard",
 }: {
   products: DatabaseProduct[];
+  initialType?: ManagerTab;
   bundleOffers: BundleOfferForManager[];
 }) {
   const [orderedProducts, setOrderedProducts] =
     useState<DatabaseProduct[]>(products);
-  const [activeType, setActiveType] = useState<ManagerTab>("standard");
+  const [activeType, setActiveType] = useState<ManagerTab>(initialType);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("全部");
   const [status, setStatus] = useState("全部");
@@ -281,14 +284,20 @@ export default function ProductManager({
     })
   );
 
-  const typeProducts = orderedProducts;
+  const typeProducts = useMemo(
+    () => orderedProducts.filter(product =>
+      activeType === "spa" ? product.salesMode === "display_only" : product.salesMode === "retail"
+    ),
+    [activeType, orderedProducts]
+  );
 
   const counts = useMemo(
     () => ({
-      standard: orderedProducts.length,
+      standard: orderedProducts.filter(product => product.salesMode === "retail").length,
       combo: bundleOffers.length,
+      spa: orderedProducts.filter(product => product.salesMode === "display_only").length,
     }),
-    [bundleOffers.length, orderedProducts.length]
+    [bundleOffers.length, orderedProducts]
   );
 
   const categories = useMemo(
@@ -360,7 +369,7 @@ export default function ProductManager({
       return;
     }
 
-    const currentTypeProducts = orderedProducts;
+    const currentTypeProducts = typeProducts;
     const oldIndex = currentTypeProducts.findIndex(
       (product) => product.id === Number(active.id)
     );
@@ -376,7 +385,12 @@ export default function ProductManager({
       newIndex
     );
     const previousProducts = orderedProducts;
-    const nextProducts = movedTypeProducts;
+    // Reorder only this type, preserving the positions and relative order of the other type.
+    const movedIds = new Set(currentTypeProducts.map(product => product.id));
+    let movedIndex = 0;
+    const nextProducts = orderedProducts.map(product =>
+      movedIds.has(product.id) ? movedTypeProducts[movedIndex++] : product
+    );
 
     setOrderedProducts(nextProducts);
     setSortMessage("正在儲存排序…");
@@ -407,13 +421,15 @@ export default function ProductManager({
           <strong>
             {activeType === "combo"
               ? `${bundleOffers.length} 筆組合優惠`
-              : `${orderedProducts.length} 筆商品`}
+              : `${typeProducts.length} 筆${managerTabLabel[activeType]}`}
           </strong>
 
           <span>
             {activeType === "combo"
               ? "固定組合、任選組合與買送活動集中管理"
-              : "內部 DB ID 保留；後台使用 P 顯示編號"}
+              : activeType === "spa"
+                ? "價格可個別公開，已上架且公開價格的商品可購買"
+                : "內部 DB ID 保留；後台使用 P 顯示編號"}
           </span>
         </div>
 
@@ -427,7 +443,7 @@ export default function ProductManager({
         >
 
           <Link
-            href="/admin/products/new?type=product"
+            href={activeType === "spa" ? "/admin/products/new?type=spa" : "/admin/products/new?type=product"}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -442,7 +458,7 @@ export default function ProductManager({
               textDecoration: "none",
             }}
           >
-            ＋ 新增一般商品
+            ＋ {activeType === "spa" ? "新增 SPA 商品" : "新增一般商品"}
           </Link>
         </div>
       </div>
@@ -470,7 +486,7 @@ export default function ProductManager({
           商品類型
         </span>
 
-        {(["standard", "combo"] as const).map((type) => {
+        {(["standard", "combo", "spa"] as const).map((type) => {
           const selected = activeType === type;
 
           return (
@@ -648,8 +664,8 @@ export default function ProductManager({
 
         {filteredProducts.length === 0 && (
           <div className={styles.emptyState}>
-            <strong>找不到符合條件的商品</strong>
-            <p>換一個名稱或清除篩選條件再試一次。</p>
+            <strong>{activeType === "spa" && !typeProducts.length ? "尚未建立 SPA 商品" : "找不到符合條件的商品"}</strong>
+            <p>{activeType === "spa" && !typeProducts.length ? "請使用新增 SPA 商品建立下架草稿。" : "換一個名稱或清除篩選條件再試一次。"}</p>
           </div>
         )}
       </div>

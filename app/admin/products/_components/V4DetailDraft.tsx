@@ -6,7 +6,7 @@ import luxury from "../../../styles/luxury-detail.module.css";
 import styles from "./v4-detail-draft.module.css";
 
 type Props = V4ProductInfoProps & {
-  name: string; image: string; gallery?: string[];
+  spaPrice?: string; name: string; image: string; gallery?: string[];
   originalPrice: string; price: string; priceNote: string; status: string;
 };
 export default function V4DetailDraft(props: Props) {
@@ -43,13 +43,15 @@ export default function V4DetailDraft(props: Props) {
     </div>}
     <div className="detail-content commerce-detail-content-v21">
       <div className="commerce-detail-title-v21"><h1>{props.name || "商品名稱"}</h1><p className="detail-description">{props.spec}</p></div>
-      {!props.displayOnly ? <section className="detail-price-hero-v273">
-        <div>{props.originalPrice && <del className="original-price">原價 {money(props.originalPrice)}</del>}
-        <strong className="price">{money(props.price) || "尚未設定售價"}</strong>
-        <em>{props.priceNote}</em></div>
+      {!props.displayOnly || props.spaPrice ? <section className="detail-price-hero-v273">
+        <div>{!props.displayOnly && props.originalPrice && <del className="original-price">原價 {money(props.originalPrice)}</del>}
+        <strong className="price">{props.spaPrice || money(props.price) || "尚未設定售價"}</strong>
+        {!props.displayOnly && <em>{props.priceNote}</em>}</div>
         <div className="detail-price-actions-v273"><button className="primary" type="button" disabled>{props.status === "active" ? "加入購物車（預覽）" : props.status === "sold_out" ? "補貨中" : props.status === "coming_soon" ? "新品預告" : "下架"}</button></div>
-      </section> : <section className="detail-info-block" aria-label="SPA 商品展示"><p style={{color:"var(--luxury-gold-dark)",fontWeight:600}}>SPA COLLECTION</p><p>專業保養系列</p></section>}
-      <V4ProductInfo {...props} features={props.features.filter(v=>v.trim())} suitableFor={props.suitableFor.filter(v=>v.trim())} expandedInfo={props.expandedInfo.filter(v=>v.title.trim() || v.content.trim())} />
+      </section> : <section className="detail-info-block" aria-label="SPA 商品展示"><p style={{color:"var(--luxury-gold-dark)",fontWeight:600}}>SPA COLLECTION</p><p>專業保養系列</p>
+        <div className="detail-price-actions-v273"><button type="button" className="primary" disabled>LINE 詢問產品</button></div>
+      </section>}
+      <V4ProductInfo {...props} displayOnly={props.displayOnly && !props.spaPrice} features={props.features.filter(v=>v.trim())} suitableFor={props.suitableFor.filter(v=>v.trim())} expandedInfo={props.expandedInfo.filter(v=>v.title.trim() || v.content.trim())} />
     </div>
   </div>;
 }

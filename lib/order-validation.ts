@@ -42,7 +42,7 @@ export function confirmOrderPrice(submitted: unknown, expected: number): void {
 
 type OrderProductRow = {
   id: number; name: string; category: string; series: string;
-  sales_mode: string; status: string; sale_price_amount: number | string | null;
+  spa_price_public: boolean; sales_mode: string; status: string; sale_price_amount: number | string | null;
 };
 
 // Caller must use the same open transaction for validation and order insertion.
@@ -60,7 +60,7 @@ export async function validateRetailOrderItems(client: PoolClient, items: readon
     ids.add(id);
   }
   const result = await client.query<OrderProductRow>(
-    `SELECT id, name, category, series, sales_mode, status, sale_price_amount
+    `SELECT id, name, category, series, sales_mode, spa_price_public, status, sale_price_amount
        FROM products WHERE id = ANY($1::int[]) ORDER BY id FOR SHARE`,
     [[...ids].sort((a,b) => a-b)]
   );
@@ -68,7 +68,9 @@ export async function validateRetailOrderItems(client: PoolClient, items: readon
   return items.map(item => {
     const id = requireOrderId(item.productId);
     const product = byId.get(id);
-    if (!product || product.sales_mode !== "retail" || product.status !== "active") {
+    if (!product || product.status !== "active" ||
+        !(product.sales_mode === "retail" ||
+          (product.sales_mode === "display_only" && product.spa_price_public === true))) {
       throw new OrderValidationError("UNAVAILABLE", "購物車包含目前無法購買的商品。");
     }
     const unitPrice = readOrderPrice(product.sale_price_amount);

@@ -31,6 +31,7 @@ export const categoryConfig = {
 export type MainCategory = keyof typeof categoryConfig;
 
 export type Product = {
+  spaPricePublic?: boolean;
   legacyContent?: Partial<Product>;
   salesMode?: import("./product-sales-mode").ProductSalesMode;
   id: number;

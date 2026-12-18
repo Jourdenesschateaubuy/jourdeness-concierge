@@ -1,4 +1,7 @@
 "use client";
+import SpaPriceField from "./SpaPriceField";
+import { normalizeMoneyAmount as readSpaPrice } from "../../../../lib/product-pricing";
+import { spaMoney } from "../../../../lib/product-sales-mode";
 import SalesModeField from "./SalesModeField";
 import SpaPublicCopyWarning from "./SpaPublicCopyWarning";
 import type { ProductSalesMode } from "../../../../lib/product-sales-mode";
@@ -26,6 +29,7 @@ type ProductFormProps = {
   catalogCategories: CatalogCategory[];
   catalogSeries: CatalogSeries[];
   initialCategoryIds?: number[];
+  initialSalesMode?: ProductSalesMode;
 };
 
 type Tab = "card" | "detail" | "manage";
@@ -52,18 +56,23 @@ export default function ProductForm({
   catalogCategories,
   catalogSeries,
   initialCategoryIds,
+  initialSalesMode = "retail",
 }: ProductFormProps) {
   const [tab, setTab] = useState<Tab>("card");
-  const [salesMode, setSalesMode] = useState<ProductSalesMode>(product?.salesMode ?? "retail");
+  const [spaPublic, setSpaPublic] = useState(product?.spaPricePublic === true);
+  const [salesMode, setSalesMode] = useState<ProductSalesMode>(product?.salesMode ?? initialSalesMode);
   const [detailDraft, setDetailDraft] = useState({
     spec: product?.spec ?? "", expiryNote: product?.expiryNote ?? "",
     description: product?.description ?? "", intro: product?.intro ?? "",
     usage: product?.usage ?? "", priceNote: product?.promotionText ?? product?.priceNote ?? "",
   });
   const [draftImage, setDraftImage] = useState(product?.image ?? "");
+  const [cardSubtitle, setCardSubtitle] = useState(product?.cardSubtitle ?? "");
   const [draftName, setDraftName] = useState(product?.name ?? "");
   const [draftPrice, setDraftPrice] = useState(String(product?.salePriceAmount ?? normalizeSellingPriceInput(product?.price ?? "")));
 
+  const spaValue = readSpaPrice(draftPrice);
+  const spaPreview = salesMode === "display_only" && spaPublic && spaValue ? spaMoney(spaValue) : undefined;
   const initialOriginalPrice = String(
     product?.originalPriceAmount ??
       normalizeOriginalPriceInput(product?.originalPrice ?? "")
@@ -74,8 +83,9 @@ export default function ProductForm({
   );
   const [originalPrice, setOriginalPrice] = useState(initialOriginalPrice);
 
+  const newSpa = !product && salesMode === "display_only";
   const [status, setStatus] = useState(
-    product?.status ?? "active"
+    product?.status ?? (newSpa ? "inactive" : "active")
   );
 
 
@@ -152,12 +162,15 @@ export default function ProductForm({
               <span>商品卡副標</span>
               <input
                 name="cardSubtitle"
-                defaultValue={product?.cardSubtitle ?? ""}
+                value={cardSubtitle} onChange={event => setCardSubtitle(event.target.value)}
                 placeholder="例如：30mL・保濕修護"
               />
             </label>
 
             <SalesModeField value={salesMode} onChange={setSalesMode} />
+            {salesMode === "display_only" ? (
+              <SpaPriceField price={draftPrice} setPrice={setDraftPrice} visible={spaPublic} setVisible={setSpaPublic} />
+            ) : <>
             <label className={styles.priceToggle}>
               <span>
                 <input
@@ -220,6 +233,7 @@ export default function ProductForm({
                 placeholder="例如：實際優惠依 LINE 小幫手確認"
               />
             </label>
+            </>}
           </div>
         </section>
       </div>
@@ -346,7 +360,8 @@ export default function ProductForm({
             <label>
               <span>商品狀態</span>
               <select
-                name="status"
+                name={newSpa ? undefined : "status"}
+                disabled={newSpa}
                 value={status}
                 onChange={(event) =>
                 setStatus(
@@ -363,6 +378,7 @@ export default function ProductForm({
                 <option value="coming_soon">新品預告</option>
                 <option value="sold_out">售罄</option>
               </select>
+              {newSpa && <><input type="hidden" name="status" value="inactive" /><small>SPA 新商品先儲存為下架草稿，確認後再上架。</small></>}
             </label>
 
             <label>
@@ -404,20 +420,20 @@ export default function ProductForm({
       <aside className={styles.workspacePreview}>
         <V4PreviewWorkspace>
         {tab === "detail" ? <V4DetailDraft
-            displayOnly={salesMode !== "retail"}
+            displayOnly={salesMode !== "retail"} spaPrice={spaPreview}
           id="new" name={draftName} image={draftImage} status={status}
           originalPrice={showOriginalPrice ? originalPrice : ""} price={draftPrice} priceNote={detailDraft.priceNote}
           spec={detailDraft.spec} expiry={detailDraft.expiryNote} expiring={false}
           expiryPrimary={detailDraft.expiryNote} intro={detailDraft.intro || detailDraft.description}
           features={product?.features ?? []} suitableFor={product?.suitableFor ?? []}
           expandedInfo={product?.expandedInfo ?? []} usage={detailDraft.usage} category={product?.category ?? ""}
-        /> : <V4CardDraft displayOnly={salesMode !== "retail"} name={draftName} image={draftImage} status={status}
+        /> : <V4CardDraft subtitle={cardSubtitle} displayOnly={salesMode !== "retail"} spaPrice={spaPreview} name={draftName} image={draftImage} status={status}
           price={formatDraftMoney(draftPrice)}
           originalPrice={showOriginalPrice && originalPrice ? `原價 ${formatDraftMoney(originalPrice)}` : undefined} />}
       </V4PreviewWorkspace>
       </aside>
       <div className={styles.actions}>
-        <Link href="/admin/products">取消</Link>
+        <Link href={newSpa ? "/admin/products?type=spa" : "/admin/products"}>取消</Link>
         <button type="submit">{submitLabel}</button>
       </div>
     </form>

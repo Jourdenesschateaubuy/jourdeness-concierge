@@ -1,4 +1,5 @@
 "use client";
+import { spaAmount, spaMoney } from "../lib/product-sales-mode";
 import { spaPublicText, hasSpaPriceCopy } from "../lib/spa-public-copy";
 import luxuryHome from "./styles/luxury-home.module.css";
 import { splitBundlePriceRows } from "./components/v4-bundle-price";
@@ -207,6 +208,26 @@ function Home() {
   const [previewBundleOffers, setPreviewBundleOffers] =
     useState<StorefrontBundleOffer[]>([]);
 
+  function inquireSpaProduct(name: string) {
+    if (isAdminMode || window.self !== window.top) return;
+    let destination = "https://line.me/R/ti/p/@chateau-buy";
+    try {
+      const url = new URL(lineOfficialUrl);
+      if (url.protocol === "https:" && ["line.me", "lin.ee", "liff.line.me"].includes(url.hostname)) {
+        destination = url.href;
+        const match = url.hostname === "line.me" && url.pathname.match(/^\/(?:R\/)?(?:ti\/p|oaMessage)\/([^/]+)\/?$/i);
+        if (match) {
+          const id = decodeURIComponent(match[1]);
+          if (/^@[a-z0-9._-]+$/i.test(id)) {
+            const message = "您好，我想詢問「" + name + "」的產品資訊，謝謝！";
+            destination = "https://line.me/R/oaMessage/" + encodeURIComponent(id) + "/?" + encodeURIComponent(message);
+          }
+        }
+      }
+    } catch { /* Use the storefront's default LINE contact. */ }
+    window.open(destination, "_blank", "noopener,noreferrer");
+  }
+
   const lineOfficialUrl =
     websiteSettings.lineUrl.trim() ||
     "https://line.me/R/ti/p/@chateau-buy";
@@ -405,7 +426,7 @@ function Home() {
       usage: text(product.usage), notice: text(product.notice),
       features: list(product.features), suitableFor: list(product.suitableFor),
       expandedInfo: (product.expandedInfo ?? []).filter(v => !hasSpaPriceCopy(v.title) && !hasSpaPriceCopy(v.content)),
-      price: "", originalPrice: undefined, salePriceAmount: undefined, originalPriceAmount: undefined,
+      price: displayPrice(product), originalPrice: undefined, salePriceAmount: publicSpaPrice(product), originalPriceAmount: undefined,
       priceNote: undefined, promotionText: undefined, legacyContent: {},
     };
   }
@@ -456,6 +477,11 @@ function Home() {
         }
         if (Object.prototype.hasOwnProperty.call(patch, "priceNote")) {
           raw.promotionText = typeof patch.priceNote === "string" ? patch.priceNote.trim() : undefined;
+        }
+        raw.salesMode = base.salesMode;
+        if (base.salesMode !== "retail") {
+          raw.salePriceAmount = base.salePriceAmount;
+          raw.spaPricePublic = base.spaPricePublic;
         }
         studioRawDraftsRef.current.set(productId, raw);
         const visible = projectStudioProduct(raw);
@@ -1722,7 +1748,16 @@ const sevenSequenceGuideV377 = [
         total + item.quantity,
       0
     ) + bundleCartTotalQuantity;
+  function publicSpaPrice(product: Product) {
+    return spaAmount(product.salesMode, product.spaPricePublic, product.salePriceAmount);
+  }
+
+  function hasSalesControls(product: Product) {
+    return product.salesMode === "retail" || publicSpaPrice(product) !== undefined;
+  }
+
   function getEstimatedUnitPrice(product: Product) {
+    if (product.salesMode !== "retail") return publicSpaPrice(product) ?? 0;
     const amount = product.salePriceAmount;
     return product.salesMode === "retail" && typeof amount === "number" && Number.isSafeInteger(amount) && amount > 0 && amount <= 2147483647 ? amount : 0;
   }
@@ -2398,7 +2433,8 @@ const sevenSequenceGuideV377 = [
   }
 
   function displayPrice(product: Product) {
-    if (product.salesMode !== "retail") return "";
+    const spa = publicSpaPrice(product);
+    if (product.salesMode !== "retail") return spa ? spaMoney(spa) : "";
     const amount = getEstimatedUnitPrice(product);
     if (amount <= 0) return "售價請洽小幫手";
     const label = product.category === "外部廠商" ? "售價" : "產地價";
@@ -2428,7 +2464,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function isCartDisabled(product: Product) {
-    return product.salesMode !== "retail" || getStorefrontStatus(product) !== "active" || getEstimatedUnitPrice(product) <= 0;
+    return !hasSalesControls(product) || getStorefrontStatus(product) !== "active" || getEstimatedUnitPrice(product) <= 0;
   }
 
   function getUnavailableLabel(product: Product) {
@@ -4467,6 +4503,7 @@ const sevenSequenceGuideV377 = [
                                   openProductDetail(product);
                                 }}
         onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
 
@@ -4493,10 +4530,11 @@ const sevenSequenceGuideV377 = [
         )}
 
         <V4ProductCard
+          subtitle={product.salesMode === "display_only" ? spaPublicText(product.cardSubtitle) : undefined}
           name={product.name}
           visual={<ProductVisual product={product} variant={featured ? "featured" : "normal"} />}
           featured={featured}
-          displayOnly={product.salesMode !== "retail"}
+          displayOnly={!hasSalesControls(product)}
           price={displayPrice(product)}
           originalPrice={hasKnownOriginalPrice(product) ? displayOriginalPrice(product) : undefined}
           comingSoon={comingSoon} soldOut={soldOut} unavailable={unavailable} inquiry={inquiry}
@@ -4517,8 +4555,8 @@ const sevenSequenceGuideV377 = [
                   return;
                 }
 
-                if (product.salesMode !== "retail") {
-                  openProductDetail(product);
+                if (!hasSalesControls(product)) {
+                  inquireSpaProduct(product.name);
                   return;
                 }
                 addToCart(product);
@@ -5257,7 +5295,7 @@ const sevenSequenceGuideV377 = [
   }
 
   function addToCart(product: Product) {
-    if (product.salesMode !== "retail") {
+    if (!hasSalesControls(product)) {
       setCartNotice("此商品僅供展示，不提供線上購買。");
       return;
     }
@@ -6666,7 +6704,7 @@ const sevenSequenceGuideV377 = [
         title: actionProduct.name,
         subtitle: "",
         image: actionProduct.image,
-        priceLine: "",
+        priceLine: displayPrice(actionProduct),
         promoLine: "SPA COLLECTION",
       };
     }
@@ -7496,7 +7534,7 @@ const sevenSequenceGuideV377 = [
                         </div>
 
                         <div className="search-result-price">
-                          <strong>{product.salesMode === "retail" ? displayPrice(product) : "SPA COLLECTION"}</strong>
+                          <strong>{hasSalesControls(product) ? displayPrice(product) : "SPA COLLECTION"}</strong>
                           {hasKnownOriginalPrice(product) && (
                             <span>{displayOriginalPrice(product)}</span>
                           )}
@@ -7506,7 +7544,7 @@ const sevenSequenceGuideV377 = [
                           <button type="button" onClick={() => openProductDetail(product)}>
                             {product.salesMode === "retail" ? "查看" : "查看商品詳情"}
                           </button>
-                          {product.salesMode === "retail" && <button
+                          {hasSalesControls(product) && <button
                             type="button"
                             className="primary"
                             onClick={() => addToCart(product)}
@@ -9166,7 +9204,7 @@ const sevenSequenceGuideV377 = [
               </div>
 
 
-              {selectedDetailProduct.salesMode === "retail" ? (<section className="detail-price-hero-v273" aria-label="價格與加入購物車">
+              {hasSalesControls(selectedDetailProduct) ? (<section className="detail-price-hero-v273" aria-label="價格與加入購物車">
                 <div>
                   {!displayPrice(selectedDetailProduct).trim().startsWith(getPriceModeLabel(selectedDetailProduct).trim()) && (
                     <p>{getPriceModeLabel(selectedDetailProduct)}</p>
@@ -9204,13 +9242,17 @@ const sevenSequenceGuideV377 = [
                 <section className="detail-info-block" aria-label="SPA 商品展示">
                   <p style={{color:"var(--luxury-gold-dark)",fontWeight:600}}>SPA COLLECTION</p>
                   <p>專業保養系列</p>
+                  <div className="detail-price-actions-v273">
+                    <button type="button" className="primary" disabled={isAdminMode}
+                      onClick={() => inquireSpaProduct(selectedDetailProduct.name)}>LINE 詢問產品</button>
+                  </div>
                 </section>
               )}
 
 
               <V4ProductInfo
                 id={selectedDetailProduct.id}
-                displayOnly={selectedDetailProduct.salesMode !== "retail"}
+                displayOnly={!hasSalesControls(selectedDetailProduct)}
                 spec={getSpecText(selectedDetailProduct)}
                 expiry={getExpiryNote(selectedDetailProduct) || ""}
                 expiring={Boolean(isExpiringDeal(selectedDetailProduct))}
@@ -9244,7 +9286,7 @@ const sevenSequenceGuideV377 = [
                         )}
                       </div>
                       <strong>{getCardName(item)}</strong>
-                      <p>{item.salesMode === "retail" ? displayPrice(item) : "SPA COLLECTION"}</p>
+                      <p>{hasSalesControls(item) ? displayPrice(item) : "SPA COLLECTION"}</p>
                     </button>
                   ))}
                 </div>
@@ -9396,7 +9438,7 @@ const sevenSequenceGuideV377 = [
                           </div>
 
                           <strong>{getCardName(item)}</strong>
-                          <p>{item.salesMode === "retail" ? displayPrice(item) : "SPA COLLECTION"}</p>
+                          <p>{hasSalesControls(item) ? displayPrice(item) : "SPA COLLECTION"}</p>
                         </button>
                       )
                     )}

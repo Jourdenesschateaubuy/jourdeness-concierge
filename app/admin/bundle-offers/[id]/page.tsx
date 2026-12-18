@@ -34,7 +34,7 @@ export default async function EditBundleOfferPage({
     notFound();
   }
 
-  const availableProducts = products;
+  const availableProducts = products.filter(product => product.salesMode === "retail");
 
   return (
     <div className={styles.page}>

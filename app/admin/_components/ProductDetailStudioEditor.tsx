@@ -655,10 +655,11 @@ export default function ProductDetailStudioEditor({
           <span className={styles.sectionStep}>3</span>
           <div>
             <h3>{product?.salesMode === "retail" ? "價格與購買區" : "內部價格（不公開）"}</h3>
-            <p>{product?.salesMode === "retail" ? "對應右側價格資訊與加入購物車按鈕。" : "SPA 商品不公開價格，也不提供購買功能。"}</p>
+            <p>{product?.salesMode === "retail" ? "對應右側價格資訊與加入購物車按鈕。" : "SPA 商品可在商品管理設定價格與是否開放購買。"}</p>
           </div>
         </div>
 
+        {product?.salesMode !== "retail" ? <a href={`/admin/products/${productId}/edit`}>設定 SPA 價格與購買權限</a> : <>
         <div className={styles.priceReference}>
           <span>原價</span>
           <del>
@@ -686,6 +687,7 @@ export default function ProductDetailStudioEditor({
         >
           {"修改商品價格"}
         </button>
+        </>}
       </section>
 
       <section className={styles.section}>
