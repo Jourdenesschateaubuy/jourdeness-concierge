@@ -3468,7 +3468,7 @@ const sevenSequenceGuideV377 = [
             }}
           >
             <picture>
-              <img src={section.image} alt={section.alt || section.title} />
+              <img loading="lazy" decoding="async" src={section.image} alt={section.alt || section.title} />
             </picture>
             {(section.title || section.subtitle || section.buttonLabel) && (
               <span>
@@ -3954,6 +3954,8 @@ const sevenSequenceGuideV377 = [
       <div className={`product-image ${variant === "featured" ? "featured-image" : ""}`}>
         {hasRealImage(product) ? (
           <img
+            loading="lazy"
+            decoding="async"
             src={getPrimaryImage(product)}
             alt={product.name}
             data-fallback-index="0"
@@ -5628,6 +5630,10 @@ const sevenSequenceGuideV377 = [
 
   const [missingLink, setMissingLink] = useState(false);
   const initialItemRead = useRef(false);
+  const [openingSharedItem, setOpeningSharedItem] = useState(
+    () => typeof window !== "undefined" && Boolean(readItemLink(new URL(window.location.href)))
+  );
+  const prioritizeHome = !openingSharedItem && !selectedDetailProduct && !selectedBundleOffer && !isCollectionOpen;
   useEffect(() => {
     if (!catalogReady || !hasRestoredSavedDraft) return;
     function showLinkedItem() {
@@ -5655,6 +5661,7 @@ const sevenSequenceGuideV377 = [
     }
     if (!initialItemRead.current) {
       initialItemRead.current = true;
+      setOpeningSharedItem(false);
       showLinkedItem();
     }
     function handlePopState(event: PopStateEvent) {
@@ -6737,6 +6744,9 @@ const sevenSequenceGuideV377 = [
           </span>
           {item.image ? (
             <img
+              loading={prioritizeHome && item.rank === 1 ? "eager" : "lazy"}
+              fetchPriority={!prioritizeHome ? "low" : item.rank === 1 && !siteStudioConfig.hero.visible ? "high" : "auto"}
+              decoding="async"
               src={item.image}
               alt={`TOP ${item.rank} ${item.title}`}
               onError={(event) => {
@@ -7488,7 +7498,7 @@ const sevenSequenceGuideV377 = [
                     <article className="search-result-card" key={`search-${product.id}`}>
                       <div className="search-result-image">
                         {hasRealImage(product) ? (
-                          <img src={getPrimaryImage(product)} alt={product.name} data-fallback-index="0" onError={(event) => handleProductImageError(product, event)} />
+                          <img loading="lazy" decoding="async" src={getPrimaryImage(product)} alt={product.name} data-fallback-index="0" onError={(event) => handleProductImageError(product, event)} />
                         ) : (
                           <div className="search-result-placeholder">圖片更新中</div>
                         )}
@@ -7600,7 +7610,7 @@ const sevenSequenceGuideV377 = [
                 <div className="oil-boutique-hero-products-v375" aria-hidden="true">
                   {oilBoutiqueHeroProductsV375.map((product, index) => (
                     <div className={`oil-boutique-hero-product-v375 item-${index + 1}`} key={`oil-boutique-hero-${product.id}`}>
-                      <img src={getPrimaryImage(product)} alt="" />
+                      <img loading="lazy" decoding="async" src={getPrimaryImage(product)} alt="" />
                     </div>
                   ))}
                 </div>
@@ -7773,7 +7783,7 @@ const sevenSequenceGuideV377 = [
                     onClick={() => openProductDetail(product)}
                   >
                     {hasRealImage(product) ? (
-                      <img src={getPrimaryImage(product)} alt={product.name} data-fallback-index="0" onError={(event) => handleProductImageError(product, event)} />
+                      <img loading="lazy" decoding="async" src={getPrimaryImage(product)} alt={product.name} data-fallback-index="0" onError={(event) => handleProductImageError(product, event)} />
                     ) : (
                       <span>商品圖</span>
                     )}
@@ -8369,6 +8379,8 @@ const sevenSequenceGuideV377 = [
         >
           <picture className="dragon-hero-picture-v330 dragon-hero-picture-v340">
             <img
+              loading={prioritizeHome ? "eager" : "lazy"}
+              fetchPriority={prioritizeHome ? "high" : "low"}
               src={siteStudioConfig.hero.image}
               alt={siteStudioConfig.hero.alt}
               onError={(event) => {
@@ -8484,6 +8496,8 @@ const sevenSequenceGuideV377 = [
           >
             <picture className="seasonal-hero-picture-v340">
               <img
+                loading="lazy"
+                decoding="async"
                 src={siteStudioConfig.secondaryHero.image}
                 alt={siteStudioConfig.secondaryHero.alt}
                 onError={(event) => {
@@ -9098,6 +9112,8 @@ const sevenSequenceGuideV377 = [
                     {selectedDetailGalleryImages.map((image, index) => (
                       <figure className="detail-gallery-item-v291 detail-gallery-item-v355" key={`detail-gallery-${selectedDetailProduct.id}-${image}-${index}`}>
                         <img
+                          loading={index === 0 ? "eager" : "lazy"}
+                          fetchPriority={index === 0 ? "high" : "auto"}
                           src={image}
                           alt={`${selectedDetailProduct.name} 圖片 ${index + 1}`}
                           data-fallback-index={String(index)}
@@ -9255,7 +9271,7 @@ const sevenSequenceGuideV377 = [
                     >
                       <div className="related-image">
                         {hasRealImage(item) ? (
-                          <img src={getPrimaryImage(item)} alt={item.name} />
+                          <img loading="lazy" decoding="async" src={getPrimaryImage(item)} alt={item.name} />
                         ) : (
                           <span>圖片準備中</span>
                         )}
@@ -9328,6 +9344,7 @@ const sevenSequenceGuideV377 = [
                             key={`bundle-top-gallery-${selectedBundleOffer.id}-${image}-${index}`}
                           >
                             <img
+                              fetchPriority={index === 0 ? "high" : "auto"}
                               src={image}
                               alt={`${selectedBundleOffer.name} 圖片 ${index + 1}`}
                               loading={
@@ -9407,6 +9424,8 @@ const sevenSequenceGuideV377 = [
                           <div className="related-image">
                             {hasRealImage(item) ? (
                               <img
+                                loading="lazy"
+                                decoding="async"
                                 src={getPrimaryImage(item)}
                                 alt={item.name}
                               />
@@ -9461,7 +9480,7 @@ const sevenSequenceGuideV377 = [
 
           <div className="line-confirm-qr-wrap-v244">
             <div className="line-confirm-qr-v244">
-              <img src="/line-qrcode.png" alt="LINE QR Code" />
+              <img loading="lazy" decoding="async" src="/line-qrcode.png" alt="LINE QR Code" />
             </div>
             <span>掃碼加入</span>
           </div>
@@ -9475,6 +9494,8 @@ const sevenSequenceGuideV377 = [
       <footer className="company-footer-v2535" aria-label="公司資訊與購物說明">
         <div className="company-footer-brand-v2535">
           <img
+            loading="lazy"
+            decoding="async"
             src="/api/studio/media/77/file"
             alt="Château de Jourdeness logo"
             onError={(event) => {
