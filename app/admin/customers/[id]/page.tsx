@@ -89,7 +89,7 @@ export default async function CustomerDetailPage({
           </div>
 
           <p className={styles.profileSubtitle}>
-            單一客戶資料與 LINE 互動紀錄。
+            <Link href={`/admin/customers?customer=${id}`} className={styles.detailLink}>管理客戶與回購</Link>
           </p>
         </div>
       </section>
