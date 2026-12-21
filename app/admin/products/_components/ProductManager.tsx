@@ -1,4 +1,5 @@
 "use client";
+import ProductLink from "../../../components/ProductLink";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
@@ -196,6 +197,7 @@ function SortableProductRow({
 
       <td>
         <div className={actionStyles.rowActions}>
+          {product.status !== "inactive" && <ProductLink kind="product" id={product.id} />}
           <Link href={`/admin/products/${product.id}/edit`}>
             編輯
           </Link>

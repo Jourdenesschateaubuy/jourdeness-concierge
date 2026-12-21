@@ -5,6 +5,7 @@ import luxuryHome from "./styles/luxury-home.module.css";
 import { splitBundlePriceRows } from "./components/v4-bundle-price";
 import V4BundleDetail from "./components/V4BundleDetail";
 import V4BundleCard, { V4BundleImage } from "./components/V4BundleCard";
+import ProductLink, { readItemLink } from "./components/ProductLink";
 import V4ProductCard, { renderV4CardPrice } from "./components/V4ProductCard";
 import V4ProductInfo from "./components/V4ProductInfo";
 
@@ -5625,76 +5626,41 @@ const sevenSequenceGuideV377 = [
     window.localStorage.setItem(CUSTOMER_DRAFT_STORAGE_KEY, JSON.stringify(customer));
   }, [customer, hasRestoredSavedDraft]);
 
+  const [missingLink, setMissingLink] = useState(false);
+  const initialItemRead = useRef(false);
   useEffect(() => {
-    function handlePopState(
-      event: PopStateEvent
-    ) {
-      const state =
-        event.state as
-          | {
-              jourdenessCollection?: boolean;
-              jourdenessDetail?: boolean;
-              productId?: number;
-              jourdenessBundleDetail?: boolean;
-              bundleOfferId?: number;
-            }
-          | null;
-
-      const shouldOpenCollection =
-        Boolean(
-          state?.jourdenessCollection
-        );
-
-      setIsCollectionOpen(
-        shouldOpenCollection
-      );
-
-      if (
-        state?.jourdenessDetail &&
-        Number.isInteger(
-          state.productId
-        )
-      ) {
-        const product =
-          products.find(
-            (item) =>
-              item.id ===
-              Number(state.productId)
-          ) ?? null;
-
-        setSelectedDetailProduct(
-          product
-        );
-        setSelectedBundleOffer(null);
-        setDetailHistoryActive(
-          Boolean(product)
-        );
-        return;
-      }
-
-      if (
-        state?.jourdenessBundleDetail &&
-        Number.isInteger(
-          state.bundleOfferId
-        )
-      ) {
-        const offer =
-          [...bundleOffers, ...previewBundleOffers].find(
-            (item) =>
-              item.id ===
-              Number(
-                state.bundleOfferId
-              )
-          ) ?? null;
-
-        setSelectedBundleOffer(
-          offer
-        );
-        setSelectedDetailProduct(null);
-        setDetailHistoryActive(false);
-        return;
-      }
-
+    if (!catalogReady || !hasRestoredSavedDraft) return;
+    function showLinkedItem() {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("admin") === "1" || url.searchParams.get("homepagePreview") === "draft") return false;
+      const target = readItemLink(url);
+      if (!target) return false;
+      const {kind, id} = target;
+      const product = kind === "product" && id > 0
+        ? products.find(p => p.id === id && p.status !== "inactive") ?? null : null;
+      const offer = kind === "bundle" && id > 0
+        ? [...bundleOffers, ...previewBundleOffers].find(o => o.id === id) ?? null : null;
+      const state = window.history.state;
+      const found = Boolean(product || offer);
+      url.searchParams.delete("product");
+      url.searchParams.delete("bundle");
+      url.hash = found ? kind + "-" + id : "";
+      if (url.href !== window.location.href) window.history.replaceState(state, "", url.href);
+      setSelectedDetailProduct(product);
+      setSelectedBundleOffer(offer);
+      setDetailGalleryIndex(0);
+      setDetailHistoryActive(Boolean(product && state?.jourdenessDetail && state.productId === id));
+      setMissingLink(!found);
+      return found;
+    }
+    if (!initialItemRead.current) {
+      initialItemRead.current = true;
+      showLinkedItem();
+    }
+    function handlePopState(event: PopStateEvent) {
+      const shouldOpenCollection = Boolean(event.state?.jourdenessCollection);
+      setIsCollectionOpen(shouldOpenCollection);
+      if (showLinkedItem()) return;
       setSelectedDetailProduct(null);
       setSelectedBundleOffer(null);
       setDetailHistoryActive(false);
@@ -5729,6 +5695,8 @@ const sevenSequenceGuideV377 = [
     bundleOffers,
     previewBundleOffers,
     collectionReturnScrollY,
+    catalogReady,
+    hasRestoredSavedDraft,
   ]);
 
   useEffect(() => {
@@ -7209,6 +7177,12 @@ const sevenSequenceGuideV377 = [
         </div>
       </header>
 
+      {missingLink && (
+        <div role="alert" style={{position:"fixed", bottom:24, left:"50%", transform:"translateX(-50%)",width:"min(92%, 400px)",zIndex:99999, background:"#4b3026", color:"white",padding:"12px 16px",borderRadius:12,display:"flex",alignItems:"center",gap:8,justifyContent:"space-between",boxSizing:"border-box"}}>
+          找不到此商品，可能已下架或連結有誤。
+          <button type="button" style={{background:"transparent",color:"white",border:"none",padding:8,fontSize:20}} aria-label="關閉提示" onClick={() => setMissingLink(false)}>×</button>
+        </div>
+      )}
       {cartNotice && (
         <div
           className="cart-added-toast-v353"
@@ -9192,6 +9166,7 @@ const sevenSequenceGuideV377 = [
                   <h1>{getDetailName(selectedDetailProduct)}</h1>
                   <p className="detail-description">{getSpecLine(selectedDetailProduct)}</p>
                 </div>
+                <ProductLink key={selectedDetailProduct.id} kind="product" id={selectedDetailProduct.id} />
               </div>
 
               <div className="detail-tags commerce-detail-tags-v21">
@@ -9396,6 +9371,9 @@ const sevenSequenceGuideV377 = [
             </div>
 
             <div className="detail-content commerce-detail-content-v21">
+              <div style={{display:"flex", justifyContent:"flex-end",marginBottom:8}}>
+                <ProductLink key={selectedBundleOffer.id} kind="bundle" id={selectedBundleOffer.id} />
+              </div>
               <V4BundleDetail offer={selectedBundleOffer} preview={selectedBundleOffer.status === "coming_soon"} action={
                 selectedBundleOffer.status === "active" ? (
                   <button type="button" className="primary" onClick={() => addBundleOfferToCart(selectedBundleOffer)}>

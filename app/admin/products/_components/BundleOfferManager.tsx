@@ -1,4 +1,5 @@
 "use client";
+import ProductLink from "../../../components/ProductLink";
 import styles from "../../admin.module.css";
 import bundleStyles from "./bundle-offer-manager.module.css";
 
@@ -575,6 +576,8 @@ export default function BundleOfferManager({
                         whiteSpace: "nowrap",
                       }}
                     >
+                      {(offer.status === "active" || offer.status === "coming_soon") &&
+                        <ProductLink kind="bundle" id={offer.id} />}
                       <Link
                         href={`/admin/bundle-offers/${offer.id}`}
                         style={{
