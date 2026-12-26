@@ -504,17 +504,21 @@ export default function Desk() {
                         </div>
                         {p.items.map((i, k) => (
                           <p key={k}>
-                            {i.name}　{i.qty}
-                            {i.unit}　
+                            <span>{i.name}</span>
+                            <span>{i.qty} {i.unit}</span>
                             {p.manual && (
                               <>
-                                {price(i.price)}　
-                                {i.done
-                                  ? "已結束"
-                                  : i.days
-                                    ? i.days + " 天"
-                                    : "不追蹤"}
+                                <span>· {price(i.price)}</span>
+                                <span>
+                                  ·{" "}
+                                  {i.done
+                                    ? "已結束"
+                                    : i.days
+                                      ? i.days + " 天"
+                                      : "不追蹤"}
+                                </span>
                               </>
+                            )}
                             )}
                           </p>
                         ))}
