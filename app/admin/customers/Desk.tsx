@@ -697,7 +697,7 @@ export default function Desk() {
                           }}
                         >
                           ＋ {f.name} {f.qty}
-                          {f.unit} · {price(f.price)} · {f.days}天
+                          {f.unit} · {price(f.price)} · {f.days} 天
                         </button>
                         <button
                           type="button"
@@ -745,7 +745,7 @@ export default function Desk() {
                         )}
                       </div>
                       <nav>
-                        {[15, 30, 45, 60, 90, 120, 180, 0].map((n) => (
+                        {[15, 30, 45, 60, 90, 120, 180, 270, 365, 0].map((n) => (
                           <button
                             key={n}
                             type="button"
