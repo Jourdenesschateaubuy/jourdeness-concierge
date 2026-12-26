@@ -518,8 +518,6 @@ export default function Desk() {
                                       : "不追蹤"}
                                 </span>
                               </>
-                            )}
-                            )}
                           </p>
                         ))}
                         <small>{p.memo}</small>
