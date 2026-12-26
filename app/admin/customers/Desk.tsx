@@ -503,14 +503,13 @@ export default function Desk() {
                           )}
                         </div>
                         {p.items.map((i, k) => (
-                          <p key={k}>
+                          <p key={k} style={{ display: "flex", flexWrap: "wrap", gap: "0 10px", alignItems: "baseline" }}>
                             <span>{i.name}</span>
                             <span>{i.qty} {i.unit}</span>
                             {p.manual && (
                               <>
                                 <span>· {price(i.price)}</span>
                                 <span>
-                                  ·{" "}
                                   {i.done
                                     ? "已結束"
                                     : i.days
